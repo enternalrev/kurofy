@@ -4,6 +4,8 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterExitState
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.ExperimentalAnimationApi
 import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.AnimationSpec
@@ -67,6 +69,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
@@ -160,9 +163,10 @@ fun DynamicIsland(
             visible = visible,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .padding(start = 12.dp, top = 6.dp, end = 12.dp),
-            enter = fadeIn() + scaleIn(initialScale = 0.2f),
-            exit = fadeOut() + scaleOut(targetScale = 0.2f),
+                .statusBarsPadding()
+                .padding(start = 12.dp, top = 4.dp, end = 12.dp),
+            enter = if (reduceAnimation) EnterTransition.None else fadeIn() + scaleIn(initialScale = 0.2f),
+            exit = if (reduceAnimation) ExitTransition.None else fadeOut() + scaleOut(targetScale = 0.2f),
         ) {
             val current = last[0] ?: return@AnimatedVisibility
             val sizeSpec: AnimationSpec<Dp> = if (reduceAnimation) {
@@ -170,16 +174,24 @@ fun DynamicIsland(
             } else {
                 spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
             }
+            val maxExpandedWidth = if (inOverlay) {
+                (LocalConfiguration.current.screenWidthDp.dp - 24.dp)
+                    .coerceIn(COMPACT_WIDTH, EXPANDED_MAX_WIDTH)
+            } else {
+                EXPANDED_MAX_WIDTH
+            }
             val height by animateDpAsState(if (open) EXPANDED_HEIGHT else COMPACT_HEIGHT, sizeSpec, label = "h")
-            val width by animateDpAsState(if (open) EXPANDED_MAX_WIDTH else COMPACT_WIDTH, sizeSpec, label = "w")
+            val width by animateDpAsState(if (open) maxExpandedWidth else COMPACT_WIDTH, sizeSpec, label = "w")
             val corner by animateDpAsState(if (open) 42.dp else 18.dp, sizeSpec, label = "r")
             val shape = RoundedCornerShape(corner.coerceAtLeast(0.dp))
             val useGlass = glass && LocalLiquidGlassEnabled.current && isGlassSupported()
-            val surface = if (useGlass) {
-                // Dark in both themes: everything drawn on the island is white.
-                Modifier.liquidGlass(shape, surfaceTint = Color(0xFF121216).copy(alpha = 0.40f))
-            } else {
-                Modifier.background(Color.Black, shape)
+            val surface = when {
+                !useGlass -> Modifier.background(Color.Black, shape)
+                inOverlay -> Modifier.overlayLiquidGlass(
+                    shape = shape,
+                    surfaceTint = Color(0xFF121216).copy(alpha = 0.40f),
+                )
+                else -> Modifier.liquidGlass(shape, surfaceTint = Color(0xFF121216).copy(alpha = 0.40f))
             }
 
             val haptics = rememberHaptics()
@@ -195,6 +207,17 @@ fun DynamicIsland(
                     .then(surface)
                     .border(0.5.dp, Color.White.copy(alpha = 0.12f), shape)
                     .clip(shape)
+                    // Clickable first so taps always open the island before drag gestures.
+                    .clickable(
+                        interactionSource = null,
+                        indication = null,
+                        role = Role.Button,
+                    ) {
+                        if (!expanded) {
+                            haptics.play(Haptic.Select)
+                            expanded = true
+                        }
+                    }
                     .pointerInput(Unit) {
                         var total = Offset.Zero
                         detectDragGestures(
@@ -214,18 +237,6 @@ fun DynamicIsland(
                                 }
                             },
                         )
-                    }
-                    // Always clickable, so a tap on the open island never falls
-                    // through to the tap-outside catcher behind it.
-                    .clickable(
-                        interactionSource = null,
-                        indication = null,
-                        role = Role.Button,
-                    ) {
-                        if (!expanded) {
-                            haptics.play(Haptic.Select)
-                            expanded = true
-                        }
                     },
                 contentAlignment = Alignment.TopCenter,
             ) {

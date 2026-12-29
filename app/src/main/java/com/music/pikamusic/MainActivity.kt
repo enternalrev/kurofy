@@ -542,20 +542,19 @@ class MainActivity : AppCompatActivity() {
         }
 
         DisposableEffect(lifecycleOwner) {
+            val appCtx = context.applicationContext
             val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
                 when (event) {
                     androidx.lifecycle.Lifecycle.Event.ON_RESUME ->
-                        com.music.pikamusic.ui.components.FloatingDynamicIsland.setAppForeground(context, true)
-                    androidx.lifecycle.Lifecycle.Event.ON_PAUSE,
-                    androidx.lifecycle.Lifecycle.Event.ON_STOP ->
-                        com.music.pikamusic.ui.components.FloatingDynamicIsland.setAppForeground(context, false)
+                        com.music.pikamusic.ui.components.FloatingDynamicIsland.setAppForeground(appCtx, true)
+                    androidx.lifecycle.Lifecycle.Event.ON_PAUSE ->
+                        com.music.pikamusic.ui.components.FloatingDynamicIsland.setAppForeground(appCtx, false)
                     else -> Unit
                 }
             }
             lifecycleOwner.lifecycle.addObserver(observer)
             onDispose {
                 lifecycleOwner.lifecycle.removeObserver(observer)
-                com.music.pikamusic.ui.components.FloatingDynamicIsland.setAppForeground(context, false)
             }
         }
 
