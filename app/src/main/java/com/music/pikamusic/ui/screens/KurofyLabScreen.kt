@@ -54,7 +54,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.music.pikamusic.BuildConfig
 import com.music.pikamusic.data.AppUpdateChecker
-import com.music.pikamusic.data.AudioCache
+import com.music.pikamusic.playback.AudioCache
 import com.music.pikamusic.data.settings.AccentColor
 import com.music.pikamusic.data.settings.AppSettings
 import com.music.pikamusic.data.settings.AudioQuality
