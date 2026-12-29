@@ -71,15 +71,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
-          cat > dist/RELEASE_NOTES.md <<EOF
-          ## What's New in Kurofy ${TAG_NAME}
+          cat > dist/RELEASE_NOTES.md <<'EOF'
+          ## What's New in Kurofy
           - **Floating Dynamic Island Over Camera Cutout**: Your Nothing-OS Dynamic Island (`DynamicIsland.kt`) now floats directly on the camera cutout (`LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES`) and seamlessly switches to a system-level `FloatingDynamicIsland` overlay (`SYSTEM_ALERT_WINDOW`) when you leave or close the app while music is playing.
           - **Floating Permission Prompt**: Automatically prompts for *Display over other apps* permission (and when toggling Dynamic Island in Settings) so floating works outside the app.
           - **Includes all v1.2.0 fixes**: Live Listen Together server, Nothing OS dot-matrix widgets, and Kurofy Lab (22 tools).
           EOF
 
-          gh release create "$TAG_NAME" \
-            "dist/Kurofy-${TAG_NAME}.apk" \
-            dist/SHA256SUMS.txt \
-            --title "Kurofy ${TAG_NAME}" \
-            --notes-file dist/RELEASE_NOTES.md
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" \
+              "dist/Kurofy-${TAG_NAME}.apk" \
+              dist/SHA256SUMS.txt \
+              --clobber
+            gh release edit "$TAG_NAME" \
+              --title "Kurofy ${TAG_NAME}" \
+              --notes-file dist/RELEASE_NOTES.md
+          else
+            gh release create "$TAG_NAME" \
+              "dist/Kurofy-${TAG_NAME}.apk" \
+              dist/SHA256SUMS.txt \
+              --title "Kurofy ${TAG_NAME}" \
+              --notes-file dist/RELEASE_NOTES.md
+          fi
