@@ -56,7 +56,7 @@ sealed interface DetectedFormat {
 internal fun cleartextAddonRefusal(url: String, cleartextAllowed: Boolean): String? {
     val parsed = url.toHttpUrlOrNull() ?: return null
     if (!cleartextAllowed && parsed.scheme == "http") {
-        return "PikaMusic requires an HTTPS addon address; plain HTTP is blocked by this build's network policy"
+        return "Kurofy requires an HTTPS addon address; plain HTTP is blocked by this build's network policy"
     }
     return null
 }
@@ -96,7 +96,7 @@ object SourceFormats {
         val url = rawUrl.trim().trimEnd('/')
         if (url.toHttpUrlOrNull() == null) {
             return@withContext Result.success(
-                DetectedFormat.Unsupported("That is not a web address PikaMusic can open"),
+                DetectedFormat.Unsupported("That is not a web address Kurofy can open"),
             )
         }
         cleartextAddonRefusal(url, cleartextAllowed = com.music.pikamusic.data.sources.cleartextPermitted(url))?.let { refusal ->
@@ -155,7 +155,7 @@ object SourceFormats {
 
         val obj = root as? JsonObject
             ?: return DetectedFormat.Unsupported(
-                "That JSON is a list, and every format PikaMusic reads is an object",
+                "That JSON is a list, and every format Kurofy reads is an object",
             )
 
         // 1. A module index: JS plugins filed under "category:*" keys. First
@@ -191,7 +191,7 @@ object SourceFormats {
             if (manifest.resources.isNotEmpty() && !manifest.declares("search")) {
                 val declared = manifest.resources.joinToString(", ")
                 return DetectedFormat.Unsupported(
-                    "This addon declares $declared — PikaMusic needs search",
+                    "This addon declares $declared — Kurofy needs search",
                 )
             }
             return DetectedFormat.Addon(manifest, AddonClient.normalizeBase(url))
@@ -205,7 +205,7 @@ object SourceFormats {
             .firstOrNull { it.value is JsonArray && (it.value as JsonArray).isNotEmpty() }?.key
         if (listKey != null) {
             return DetectedFormat.Unsupported(
-                "That JSON lists \"$listKey\", which is not a format PikaMusic reads",
+                "That JSON lists \"$listKey\", which is not a format Kurofy reads",
             )
         }
 
@@ -230,7 +230,7 @@ object SourceFormats {
     private suspend fun fetch(url: String): Result<String> = runCatching {
         val request = Request.Builder().url(url)
             .header("Accept", "application/json")
-            .header("User-Agent", "PikaMusic/v${com.music.pikamusic.BuildConfig.VERSION_NAME}")
+            .header("User-Agent", "Kurofy/v${com.music.pikamusic.BuildConfig.VERSION_NAME}")
             .build()
         Http.transportClient.newCall(request).execute().use { response ->
             if (!response.isSuccessful) {

@@ -233,7 +233,7 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:scheme="https"
-                    android:host="pikamusic.kushagrasingh.in"
+                    android:host="kurofy.enternalrev.github.io"
                     android:pathPattern="/invite/......" />
             </intent-filter>
 
@@ -243,7 +243,7 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data
-                    android:scheme="pikamusic"
+                    android:scheme="kurofy"
                     android:host="party" />
             </intent-filter>
 

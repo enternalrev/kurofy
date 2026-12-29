@@ -11,13 +11,13 @@ class CredentialBackupPolicyTest {
 
     /** Every credential or Keystore-bound store, and the party identity. */
     private val excluded = listOf(
-        "bitchord_tester.xml",
-        "bitchord_tester_secure.xml",
-        "bitchord_addon_auth.xml",
-        "bitchord_addon_auth_secure.xml",
-        "bitchord_listen_together.xml",
-        "bitchord_party_secret.xml",
-        "bitchord_party_secret_plain.xml",
+        "pikamusic_tester.xml",
+        "pikamusic_tester_secure.xml",
+        "pikamusic_addon_auth.xml",
+        "pikamusic_addon_auth_secure.xml",
+        "pikamusic_listen_together.xml",
+        "pikamusic_party_secret.xml",
+        "pikamusic_party_secret_plain.xml",
     )
 
     @Test
@@ -39,7 +39,7 @@ class CredentialBackupPolicyTest {
         // back up — excluding it would cost every user their settings on a
         // device transfer.
         listOf("backup_rules.xml", "data_extraction_rules.xml").forEach { file ->
-            assertFalse("bitchord_settings.xml must stay in $file", rules(file).contains("bitchord_settings.xml"))
+            assertFalse("pikamusic_settings.xml must stay in $file", rules(file).contains("pikamusic_settings.xml"))
         }
     }
 }

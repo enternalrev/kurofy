@@ -213,7 +213,7 @@ object AddonAuth {
     fun rejectionMessage(code: String?): String = when (code) {
         "stale_proof" -> "This addon rejected the request because this phone's clock is wrong"
         "unavailable" -> "This addon couldn't check PikaMusic's verification right now"
-        else -> "This addon didn't accept PikaMusic's verification" + (code?.let { " ($it)" } ?: "")
+        else -> "This addon didn't accept Kurofy's verification" + (code?.let { " ($it)" } ?: "")
     }
 
     // ── Session ───────────────────────────────────────────────────────────

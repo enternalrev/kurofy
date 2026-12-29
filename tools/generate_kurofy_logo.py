@@ -30,7 +30,13 @@ MUTED_DOT = (52, 52, 58, 255)
 NOTHING_RED = (215, 25, 33, 255)
 
 
-def draw_kurofy_mark(draw: ImageDraw.ImageDraw, size: int, padding_ratio: float = 0.22):
+def draw_kurofy_mark(
+    draw: ImageDraw.ImageDraw,
+    size: int,
+    padding_ratio: float = 0.22,
+    fg_color: tuple = WHITE,
+    dot_color: tuple = NOTHING_RED,
+):
     """Draw the geometric Kurofy 'K' + Nothing Red dot emblem."""
     pad = size * padding_ratio
     w = size - 2 * pad
@@ -53,7 +59,7 @@ def draw_kurofy_mark(draw: ImageDraw.ImageDraw, size: int, padding_ratio: float 
     stem_y0 = pad + h * 0.10
     stem_y1 = pad + h * 0.90
     r_stem = (stem_x1 - stem_x0) / 2.0
-    draw.rounded_rectangle([stem_x0, stem_y0, stem_x1, stem_y1], radius=r_stem, fill=WHITE)
+    draw.rounded_rectangle([stem_x0, stem_y0, stem_x1, stem_y1], radius=r_stem, fill=fg_color)
 
     # Upper diagonal arm of 'K'
     mid_y = pad + h * 0.50
@@ -69,7 +75,7 @@ def draw_kurofy_mark(draw: ImageDraw.ImageDraw, size: int, padding_ratio: float 
         (arm_x_end - stroke * 0.5, top_y),
         (arm_x_end, top_y + stroke * 0.55),
         (arm_x_start + stroke * 0.45, mid_y + stroke * 0.35),
-    ], fill=WHITE)
+    ], fill=fg_color)
 
     # Draw lower arm polygon
     draw.polygon([
@@ -77,22 +83,28 @@ def draw_kurofy_mark(draw: ImageDraw.ImageDraw, size: int, padding_ratio: float 
         (arm_x_end, bot_y - stroke * 0.55),
         (arm_x_end - stroke * 0.5, bot_y),
         (arm_x_start, mid_y + stroke * 0.55),
-    ], fill=WHITE)
+    ], fill=fg_color)
 
     # Signature Nothing Red dot at the top-right / soundwave accent
     red_r = w * 0.095
     red_cx = pad + w * 0.82
     red_cy = pad + h * 0.50
-    draw.ellipse([red_cx - red_r, red_cy - red_r, red_cx + red_r, red_cy + red_r], fill=NOTHING_RED)
+    draw.ellipse([red_cx - red_r, red_cy - red_r, red_cx + red_r, red_cy + red_r], fill=dot_color)
 
 
-def render_icon(size: int, round_mask: bool = False, transparent_bg: bool = False, pad_ratio: float = 0.20) -> Image.Image:
+def render_icon(
+    size: int,
+    round_mask: bool = False,
+    transparent_bg: bool = False,
+    pad_ratio: float = 0.20,
+    fg_color: tuple = WHITE,
+    dot_color: tuple = NOTHING_RED,
+) -> Image.Image:
     img = Image.new("RGBA", (size, size), (0, 0, 0, 0) if transparent_bg else BG_BLACK)
     draw = ImageDraw.Draw(img)
     if not transparent_bg:
-        # Subtle inner dark circle/surface
         draw.rectangle([0, 0, size, size], fill=BG_BLACK)
-    draw_kurofy_mark(draw, size, padding_ratio=pad_ratio)
+    draw_kurofy_mark(draw, size, padding_ratio=pad_ratio, fg_color=fg_color, dot_color=dot_color)
 
     if round_mask and not transparent_bg:
         mask = Image.new("L", (size, size), 0)
@@ -142,10 +154,24 @@ def main():
         rd.save(os.path.join(mdir, "ic_launcher_round.webp"), "WEBP", quality=95)
 
         fg_px = FG_DENSITIES[density]
-        fg = render_icon(fg_px, round_mask=False, transparent_bg=True, pad_ratio=0.25)
-        mono_path = os.path.join(mdir, "ic_monochrome_foreground.png")
-        if os.path.exists(mono_path):
-            fg.save(mono_path, "PNG")
+        for fname in os.listdir(mdir):
+            if not fname.endswith("_foreground.png"):
+                continue
+            fpath = os.path.join(mdir, fname)
+            if "cyan" in fname:
+                fg_c, dot_c = (56, 189, 248, 255), WHITE
+            elif "violet" in fname:
+                fg_c, dot_c = (168, 85, 247, 255), WHITE
+            elif "silver" in fname:
+                fg_c, dot_c = (226, 232, 240, 255), NOTHING_RED
+            elif "dark" in fname:
+                fg_c, dot_c = WHITE, NOTHING_RED
+            elif "glass" in fname and "clear" not in fname:
+                fg_c, dot_c = (20, 20, 24, 255), NOTHING_RED
+            else:
+                fg_c, dot_c = WHITE, NOTHING_RED
+            fg = render_icon(fg_px, round_mask=False, transparent_bg=True, pad_ratio=0.25, fg_color=fg_c, dot_color=dot_c)
+            fg.save(fpath, "PNG")
 
     print("Generated Kurofy Logo.png, Banner.png, and mipmap icons successfully.")
 

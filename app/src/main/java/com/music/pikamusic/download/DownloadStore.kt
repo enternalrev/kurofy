@@ -57,7 +57,7 @@ object DownloadStore {
     private const val TAG = "BitChord"
 
     /** The subfolder of Music that new downloads land in. */
-    const val FOLDER = "PikaMusic"
+    const val FOLDER = "Kurofy"
 
     /** Keep finding downloads from earlier builds without moving user files. */
     const val LEGACY_FOLDER = "BitChord"
