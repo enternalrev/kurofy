@@ -131,6 +131,7 @@ fun DynamicIsland(
     onPrevious: () -> Unit,
     onSeekFraction: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    inOverlay: Boolean = false,
 ) {
     val enabled by AppSettings.dynamicIsland.collectAsStateWithLifecycle()
     val glass by AppSettings.dynamicIslandGlass.collectAsStateWithLifecycle()
@@ -147,8 +148,8 @@ fun DynamicIsland(
 
     BackHandler(enabled = open) { expanded = false }
 
-    Box(modifier.fillMaxSize()) {
-        if (open) {
+    Box(if (inOverlay) modifier.wrapContentSize() else modifier.fillMaxSize()) {
+        if (open && !inOverlay) {
             Box(
                 Modifier
                     .fillMaxSize()
