@@ -71,15 +71,27 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
-          cat > dist/RELEASE_NOTES.md <<EOF
-          ## What's New in Kurofy ${TAG_NAME}
-          - **Listen Together Fixed**: Switched default party server to the live `api.bitchord.kushagrasingh.in` endpoint, added automatic migration off the dead `onrender.com` URL, and added `kurofy://party` invite link support.
-          - **Nothing OS Dot-Matrix Widgets**: Added a crisp Nothing OS dot-matrix grid overlay & hairline border to all player widgets (`2×2`, `4×1` capsule, `4×2` wide) alongside `Doto` + `Space Mono` fonts and `#D71921` transport controls.
-          - **Kurofy Lab (22 New Tools)**: Added `Settings -> Kurofy Lab` with Sleep Timer, Playback Speed presets, Focus Tone Generator (`40Hz`–`528Hz`), `440Hz` Instrument Tuner, Tap BPM Counter, Visual Metronome, Crossfade/Seek/EQ quick controls, Ear Safety Volume Advisor, and Diagnostics/Update Check.
+          cat > dist/RELEASE_NOTES.md <<'EOF'
+          ## What's New in Kurofy 1.4.0
+          - **New Dynamic Island**: Smaller, Apple-like size around the camera, floating over other apps and after the app is closed.
+          - **Glitch fixed**: The island no longer jumps sideways while opening or closing.
+          - **Alerts**: Charging, low battery, silent/vibrate, Do Not Disturb, headphones and flashlight, while Kurofy is running.
+          - **Your player controls**: Seek bar and the app's own skip and play/pause buttons.
+          - Allow *Display over other apps* to use the floating island.
           EOF
 
-          gh release create "$TAG_NAME" \
-            "dist/Kurofy-${TAG_NAME}.apk" \
-            dist/SHA256SUMS.txt \
-            --title "Kurofy ${TAG_NAME}" \
-            --notes-file dist/RELEASE_NOTES.md
+          if gh release view "$TAG_NAME" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" \
+              "dist/Kurofy-${TAG_NAME}.apk" \
+              dist/SHA256SUMS.txt \
+              --clobber
+            gh release edit "$TAG_NAME" \
+              --title "Kurofy ${TAG_NAME}" \
+              --notes-file dist/RELEASE_NOTES.md
+          else
+            gh release create "$TAG_NAME" \
+              "dist/Kurofy-${TAG_NAME}.apk" \
+              dist/SHA256SUMS.txt \
+              --title "Kurofy ${TAG_NAME}" \
+              --notes-file dist/RELEASE_NOTES.md
+          fi

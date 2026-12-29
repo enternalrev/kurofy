@@ -4,23 +4,25 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
 import android.graphics.PixelFormat
+import android.hardware.display.DisplayManager
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.view.Display
 import android.view.Gravity
 import android.view.MotionEvent
+import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
-import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.ComposeView
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleRegistry
@@ -38,20 +40,22 @@ import com.music.pikamusic.data.model.Song
 import com.music.pikamusic.data.settings.AppSettings
 import com.music.pikamusic.playback.PlaybackPosition
 import com.music.pikamusic.playback.toSong
-import com.music.pikamusic.ui.components.DynamicIsland
+import com.music.pikamusic.ui.components.ISLAND_COMPACT_HEIGHT
 import com.music.pikamusic.ui.components.ISLAND_COMPACT_WIDTH
 import com.music.pikamusic.ui.components.ISLAND_EXPANDED_HEIGHT
 import com.music.pikamusic.ui.components.ISLAND_EXPANDED_WIDTH
-import com.music.pikamusic.ui.components.IslandWindow
-import com.music.pikamusic.ui.components.LocalLiquidGlassEnabled
 import com.music.pikamusic.ui.theme.PikaMusicTheme
 
 /**
- * The Dynamic Island in its own window over other apps, around the camera.
+ * The Dynamic Island over other apps, around the camera.
  *
  * Owned by the playback service rather than the activity, so it stays when the
  * app is closed. It reads the player directly twice a second, which also covers
  * the crossfade swapping one player for another underneath the session.
+ *
+ * The pill, the open island and the notices each have a window of a fixed size.
+ * Resizing one window moves it a frame before or after its content is redrawn,
+ * which shows as the island jumping sideways.
  */
 object FloatingIsland {
 
@@ -59,16 +63,23 @@ object FloatingIsland {
 
     private var context: Context? = null
     private var playerSource: (() -> Player?)? = null
-    private var root: OverlayRoot? = null
-    private var owner: OverlayOwner? = null
-    private var params: WindowManager.LayoutParams? = null
+    private var alerts: IslandAlerts? = null
+
+    private var compact: Panel? = null
+    private var expanded: Panel? = null
+    private var notice: Panel? = null
 
     private var song by mutableStateOf<Song?>(null)
     private var playing by mutableStateOf(false)
     private var loading by mutableStateOf(false)
     private var durationMs by mutableLongStateOf(0L)
-    private var collapseSignal by mutableIntStateOf(0)
+    private var open by mutableStateOf(false)
+    private var alert by mutableStateOf<IslandAlert?>(null)
+    private var alertOpen by mutableStateOf(false)
     private val position = PlaybackPosition()
+
+    /** The song the island was swiped away for. */
+    private var dismissedId: String? = null
 
     /** True while the app's own full player is on screen, which the island would cover. */
     private var playerOpen = false
@@ -96,18 +107,24 @@ object FloatingIsland {
     }
 
     /** True while music is playing and the island is floating for it. */
-    fun isFloating(): Boolean = root != null && playing
+    fun isFloating(): Boolean = compact != null && playing
 
     fun attach(context: Context, player: () -> Player?) {
-        this.context = context.applicationContext
+        val app = context.applicationContext
+        this.context = app
         playerSource = player
+        alerts?.stop()
+        alerts = IslandAlerts(app, handler, ::announce).also { it.start() }
         handler.removeCallbacks(tick)
         handler.post(tick)
     }
 
     fun detach() {
         handler.removeCallbacks(tick)
-        remove()
+        alerts?.stop()
+        alerts = null
+        removeNotice()
+        removeIsland()
         playerSource = null
         context = null
     }
@@ -115,7 +132,7 @@ object FloatingIsland {
     private val tick = object : Runnable {
         override fun run() {
             refresh()
-            handler.postDelayed(this, if (root != null) 500L else 1_000L)
+            handler.postDelayed(this, if (compact != null) 500L else 1_000L)
         }
     }
 
@@ -123,8 +140,10 @@ object FloatingIsland {
         val context = context ?: return
         val player = playerSource?.invoke()
         val current = player?.currentMediaItem?.toSong()
-        if (current == null || playerOpen || !AppSettings.dynamicIsland.value || !canDraw(context)) {
-            remove()
+        if (current == null || playerOpen || current.videoId == dismissedId ||
+            !AppSettings.dynamicIsland.value || !canDraw(context)
+        ) {
+            removeIsland()
             return
         }
         song = current
@@ -132,62 +151,212 @@ object FloatingIsland {
         loading = player.playbackState == Player.STATE_BUFFERING && player.playWhenReady
         durationMs = player.duration.coerceAtLeast(0L)
         position.report(player.currentPosition.coerceAtLeast(0L))
-        show(context)
+        showCompact(context)
     }
 
-    private fun show(context: Context) {
-        if (root != null) return
-        val windows = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
-        val statusBarPx = statusBarHeight(context)
+    private fun showCompact(context: Context) {
+        if (compact != null) return
+        val place = place(context)
+        compact = addWindow(
+            context = context,
+            width = place.px(ISLAND_COMPACT_WIDTH.value + 8f),
+            // Reaches a little past the status bar: taps inside the status bar
+            // go to the system, so this strip is what can be tapped.
+            height = maxOf(place.statusBar, place.top + place.px(ISLAND_COMPACT_HEIGHT.value)) + place.px(14f),
+        ) {
+            val current = song ?: return@addWindow
+            FloatingCompact(
+                song = current,
+                animate = playing && !AppSettings.reduceAnimation.value,
+                top = place.topDp,
+                onOpen = ::openIsland,
+                onNext = { control { it.seekToNextMediaItem() } },
+                onPrevious = { control { it.seekToPrevious() } },
+                onHide = {
+                    dismissedId = current.videoId
+                    removeIsland()
+                },
+            )
+        }
+        if (notice != null) compact?.setVisible(false)
+    }
 
-        val newOwner = OverlayOwner()
-        val newRoot = OverlayRoot(context) { collapseSignal++ }
-        newRoot.setViewTreeLifecycleOwner(newOwner)
-        newRoot.setViewTreeViewModelStoreOwner(newOwner)
-        newRoot.setViewTreeSavedStateRegistryOwner(newOwner)
+    private fun openIsland() {
+        val context = context ?: return
+        open = true
+        if (expanded != null) return
+        val place = place(context)
+        val cameraRoom = ((place.statusBar - place.top) / place.density).coerceAtLeast(0f).dp
+        val height = ISLAND_EXPANDED_HEIGHT + cameraRoom
+        val screen = context.resources.displayMetrics.widthPixels / place.density
+        val width = minOf(ISLAND_EXPANDED_WIDTH.value, screen - 20f).dp
+        expanded = addWindow(
+            context = context,
+            // A little spare on each side for the spring to overshoot into.
+            width = place.px(width.value + 12f),
+            height = place.top + place.px(height.value + 14f),
+            onOutside = { open = false },
+        ) {
+            val current = song ?: return@addWindow
+            FloatingExpanded(
+                open = open,
+                song = current,
+                isPlaying = playing,
+                isLoading = loading,
+                position = position,
+                durationMs = durationMs,
+                reduceAnimation = AppSettings.reduceAnimation.value,
+                top = place.topDp,
+                cameraRoom = cameraRoom,
+                width = width,
+                height = height,
+                onShown = { compact?.setVisible(false) },
+                onClose = { open = false },
+                onClosed = ::closed,
+                onPlayPause = ::playPause,
+                onNext = { control { it.seekToNextMediaItem() } },
+                onPrevious = { control { it.seekToPrevious() } },
+                onSeekFraction = { fraction ->
+                    control {
+                        if (it.duration > 0) {
+                            it.seekTo((fraction * it.duration).toLong().coerceIn(0L, (it.duration - 1_000L).coerceAtLeast(0L)))
+                        }
+                    }
+                },
+            )
+        }
+    }
+
+    private fun closed() {
+        if (notice == null) compact?.setVisible(true)
+        // The pill is back on screen before the window over it goes.
+        handler.postDelayed({
+            if (!open) {
+                expanded?.remove()
+                expanded = null
+            }
+        }, 48L)
+    }
+
+    private fun removeIsland() {
+        open = false
+        expanded?.remove()
+        expanded = null
+        compact?.remove()
+        compact = null
+    }
+
+    private fun announce(next: IslandAlert) {
+        val context = context ?: return
+        if (!AppSettings.dynamicIsland.value || !canDraw(context) || expanded != null) return
+        handler.removeCallbacks(endAlert)
+        handler.removeCallbacks(dropAlert)
+        alert = next
+        alertOpen = true
+        if (notice == null) {
+            val place = place(context)
+            notice = addWindow(
+                context = context,
+                width = place.px(ALERT_WIDTH.value + 12f),
+                height = place.top + place.px(ISLAND_COMPACT_HEIGHT.value + 2f),
+            ) {
+                val current = alert ?: return@addWindow
+                FloatingAlert(
+                    alert = current,
+                    open = alertOpen,
+                    top = place.topDp,
+                    reduceAnimation = AppSettings.reduceAnimation.value,
+                )
+            }
+            handler.postDelayed({ if (notice != null) compact?.setVisible(false) }, 48L)
+        }
+        handler.postDelayed(endAlert, 2_600L)
+    }
+
+    private val dropAlert = Runnable { removeNotice() }
+
+    private val endAlert = Runnable {
+        alertOpen = false
+        handler.postDelayed(dropAlert, 450L)
+    }
+
+    private fun removeNotice() {
+        handler.removeCallbacks(endAlert)
+        handler.removeCallbacks(dropAlert)
+        if (expanded == null) compact?.setVisible(true)
+        notice?.remove()
+        notice = null
+    }
+
+    /** Where the pill goes: level with the camera. All in pixels but [topDp]. */
+    private class Place(val density: Float, val statusBar: Int, val top: Int) {
+        val topDp: Dp = (top / density).dp
+        fun px(dp: Float): Int = (dp * density).toInt()
+    }
+
+    private fun place(context: Context): Place {
+        val density = context.resources.displayMetrics.density
+        val statusBar = statusBarHeight(context)
+        val cutout = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            context.getSystemService(DisplayManager::class.java)
+                ?.getDisplay(Display.DEFAULT_DISPLAY)?.cutout?.boundingRectTop
+                ?.takeUnless { it.isEmpty }
+        } else {
+            null
+        }
+        val centre = cutout?.centerY() ?: (statusBar / 2)
+        val top = (centre - ISLAND_COMPACT_HEIGHT.value * density / 2).toInt()
+        return Place(density, statusBar, top.coerceAtLeast((2 * density).toInt()))
+    }
+
+    /** One overlay window and what an activity would have given its content. */
+    private class Panel(
+        private val windows: WindowManager,
+        private val root: OverlayRoot,
+        private val content: ComposeView,
+        private val owner: OverlayOwner,
+    ) {
+        fun setVisible(visible: Boolean) {
+            content.visibility = if (visible) View.VISIBLE else View.INVISIBLE
+        }
+
+        fun remove() {
+            owner.moveTo(Lifecycle.State.DESTROYED)
+            runCatching { windows.removeViewImmediate(root) }
+            content.disposeComposition()
+        }
+    }
+
+    private fun addWindow(
+        context: Context,
+        width: Int,
+        height: Int,
+        onOutside: () -> Unit = {},
+        body: @Composable () -> Unit,
+    ): Panel? {
+        val windows = context.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return null
+        val owner = OverlayOwner()
+        val root = OverlayRoot(context, onOutside)
+        root.setViewTreeLifecycleOwner(owner)
+        root.setViewTreeViewModelStoreOwner(owner)
+        root.setViewTreeSavedStateRegistryOwner(owner)
 
         val content = ComposeView(context)
-        content.setContent {
-            val topInset = with(LocalDensity.current) { statusBarPx.toDp() }
-            PikaMusicTheme(darkTheme = true) {
-                // A window of its own cannot read other apps' pixels, so there
-                // is nothing for Liquid Glass to sample here.
-                CompositionLocalProvider(LocalLiquidGlassEnabled provides false) {
-                    DynamicIsland(
-                        song = song,
-                        isPlaying = playing,
-                        isLoading = loading,
-                        position = position,
-                        durationMs = durationMs,
-                        hidden = false,
-                        onPlayPause = ::playPause,
-                        onNext = { control { it.seekToNextMediaItem() } },
-                        onPrevious = { control { it.seekToPrevious() } },
-                        onSeekFraction = { fraction ->
-                            control {
-                                if (it.duration > 0) {
-                                    it.seekTo((fraction * it.duration).toLong().coerceIn(0L, (it.duration - 1_000L).coerceAtLeast(0L)))
-                                }
-                            }
-                        },
-                        floating = true,
-                        topInset = topInset,
-                        collapseSignal = collapseSignal,
-                        onWindow = ::resize,
-                    )
-                }
-            }
-        }
-        newRoot.addView(content)
+        // A window of its own cannot read other apps' pixels, so there is
+        // nothing for Liquid Glass to sample here: these are plain black.
+        content.setContent { PikaMusicTheme(darkTheme = true) { body() } }
+        root.addView(content, FrameLayout.LayoutParams(width, height))
 
         val layout = WindowManager.LayoutParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            width,
+            height,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
             BASE_FLAGS,
             PixelFormat.TRANSLUCENT,
         ).apply {
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            // The system's own window animation would slide or fade each swap.
+            windowAnimations = 0
             // Without these the system keeps the window below the status bar
             // and away from the camera.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -197,65 +366,14 @@ object FloatingIsland {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
         }
-        params = layout
-        sizeFor(context, layout, IslandWindow.Compact)
 
-        runCatching { windows.addView(newRoot, layout) }
-            .onSuccess {
-                root = newRoot
-                owner = newOwner
-                newOwner.moveTo(Lifecycle.State.RESUMED)
-            }
-    }
-
-    private fun remove() {
-        val view = root ?: return
-        val context = view.context
-        owner?.moveTo(Lifecycle.State.DESTROYED)
-        runCatching {
-            (context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).removeViewImmediate(view)
-        }
-        (view.getChildAt(0) as? ComposeView)?.disposeComposition()
-        root = null
-        owner = null
-        params = null
-    }
-
-    /**
-     * The window is sized to what is drawn, because every pixel of it takes
-     * touches away from the app underneath.
-     */
-    private fun resize(state: IslandWindow) {
-        val view = root ?: return
-        val layout = params ?: return
-        sizeFor(view.context, layout, state)
-        runCatching {
-            (view.context.getSystemService(Context.WINDOW_SERVICE) as WindowManager).updateViewLayout(view, layout)
-        }
-    }
-
-    private fun sizeFor(context: Context, layout: WindowManager.LayoutParams, state: IslandWindow) {
-        val metrics = context.resources.displayMetrics
-        fun px(dp: Float) = (dp * metrics.density).toInt()
-        val statusBar = statusBarHeight(context)
-        layout.flags = BASE_FLAGS
-        when (state) {
-            IslandWindow.Compact -> {
-                layout.width = px(ISLAND_COMPACT_WIDTH.value + 8f)
-                // Reaches a little past the status bar: taps inside the status
-                // bar go to the system, so this strip is what can be tapped.
-                layout.height = maxOf(px(36f), statusBar + px(14f))
-            }
-            IslandWindow.Expanded -> {
-                layout.width = minOf(metrics.widthPixels, px(ISLAND_EXPANDED_WIDTH.value + 16f))
-                layout.height = statusBar + px(ISLAND_EXPANDED_HEIGHT.value + 24f)
-            }
-            IslandWindow.Hidden -> {
-                layout.width = 1
-                layout.height = 1
-                layout.flags = BASE_FLAGS or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-            }
-        }
+        return runCatching { windows.addView(root, layout) }.fold(
+            onSuccess = {
+                owner.moveTo(Lifecycle.State.RESUMED)
+                Panel(windows, root, content, owner)
+            },
+            onFailure = { null },
+        )
     }
 
     @SuppressLint("InternalInsetResource", "DiscouragedApi")

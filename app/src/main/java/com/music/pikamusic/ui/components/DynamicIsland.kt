@@ -49,7 +49,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -102,16 +101,13 @@ import com.music.pikamusic.ui.theme.NothingMono
 import com.music.pikamusic.ui.theme.NothingTokens
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.vectorResource
-import kotlinx.coroutines.delay
 import kotlin.math.abs
 
-internal val ISLAND_COMPACT_WIDTH = 168.dp
-private val COMPACT_HEIGHT = 36.dp
-internal val ISLAND_EXPANDED_WIDTH = 360.dp
-internal val ISLAND_EXPANDED_HEIGHT = 186.dp
-
-/** How much room the floating window has to give the island. */
-enum class IslandWindow { Compact, Expanded, Hidden }
+internal val ISLAND_COMPACT_WIDTH = 126.dp
+internal val ISLAND_COMPACT_HEIGHT = 34.dp
+internal val ISLAND_EXPANDED_WIDTH = 344.dp
+/** The expanded island's contents, not counting any room left for the camera. */
+internal val ISLAND_EXPANDED_HEIGHT = 164.dp
 private val SWIPE_DISTANCE = 48.dp
 
 /**
@@ -121,10 +117,6 @@ private val SWIPE_DISTANCE = 48.dp
  *
  * Placed beside the page rather than inside it, so that its Liquid Glass can
  * sample the page's backdrop without sampling itself.
- *
- * With [floating] it is instead the content of its own window over other apps
- * (see `FloatingIsland`): it starts at the very top, around the camera, keeps
- * its contents clear of [topInset], and asks for window room through [onWindow].
  */
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
@@ -140,10 +132,6 @@ fun DynamicIsland(
     onPrevious: () -> Unit,
     onSeekFraction: (Float) -> Unit,
     modifier: Modifier = Modifier,
-    floating: Boolean = false,
-    topInset: Dp = 0.dp,
-    collapseSignal: Int = 0,
-    onWindow: (IslandWindow) -> Unit = {},
 ) {
     val enabled by AppSettings.dynamicIsland.collectAsStateWithLifecycle()
     val glass by AppSettings.dynamicIslandGlass.collectAsStateWithLifecycle()
@@ -158,35 +146,10 @@ fun DynamicIsland(
     val visible = enabled && !hidden && song != null && song.videoId != dismissedId
     val open = expanded && visible
 
-    // A window with no activity has no back dispatcher, and asking for one crashes.
-    if (!floating) BackHandler(enabled = open) { expanded = false }
-
-    // Sent only on an actual touch outside, not for the value it starts with.
-    val seenCollapse = remember { intArrayOf(collapseSignal) }
-    LaunchedEffect(collapseSignal) {
-        if (collapseSignal != seenCollapse[0]) {
-            seenCollapse[0] = collapseSignal
-            expanded = false
-        }
-    }
-
-    if (floating) {
-        LaunchedEffect(open, visible) {
-            if (open) {
-                onWindow(IslandWindow.Expanded)
-            } else {
-                // After the shrink has played out, or the window would cut it off.
-                delay(500)
-                onWindow(if (visible) IslandWindow.Compact else IslandWindow.Hidden)
-            }
-        }
-    }
-
-    val compactHeight = if (floating) maxOf(COMPACT_HEIGHT, topInset + 12.dp) else COMPACT_HEIGHT
-    val expandedHeight = if (floating) ISLAND_EXPANDED_HEIGHT + topInset else ISLAND_EXPANDED_HEIGHT
+    BackHandler(enabled = open) { expanded = false }
 
     Box(modifier.fillMaxSize()) {
-        if (open && !floating) {
+        if (open) {
             Box(
                 Modifier
                     .fillMaxSize()
@@ -197,15 +160,8 @@ fun DynamicIsland(
             visible = visible,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .then(
-                    if (floating) {
-                        Modifier.padding(horizontal = 4.dp)
-                    } else {
-                        Modifier
-                            .statusBarsPadding()
-                            .padding(start = 12.dp, top = 4.dp, end = 12.dp)
-                    },
-                ),
+                .statusBarsPadding()
+                .padding(start = 12.dp, top = 4.dp, end = 12.dp),
             enter = fadeIn() + scaleIn(initialScale = 0.2f),
             exit = fadeOut() + scaleOut(targetScale = 0.2f),
         ) {
@@ -215,9 +171,9 @@ fun DynamicIsland(
             } else {
                 spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
             }
-            val height by animateDpAsState(if (open) expandedHeight else compactHeight, sizeSpec, label = "h")
+            val height by animateDpAsState(if (open) ISLAND_EXPANDED_HEIGHT else ISLAND_COMPACT_HEIGHT, sizeSpec, label = "h")
             val width by animateDpAsState(if (open) ISLAND_EXPANDED_WIDTH else ISLAND_COMPACT_WIDTH, sizeSpec, label = "w")
-            val corner by animateDpAsState(if (open) 42.dp else 18.dp, sizeSpec, label = "r")
+            val corner by animateDpAsState(if (open) 40.dp else 17.dp, sizeSpec, label = "r")
             val shape = RoundedCornerShape(corner.coerceAtLeast(0.dp))
             val useGlass = glass && LocalLiquidGlassEnabled.current && isGlassSupported()
             val surface = if (useGlass) {
@@ -236,7 +192,7 @@ fun DynamicIsland(
                 modifier = Modifier
                     .widthIn(max = width)
                     .fillMaxWidth()
-                    .height(height.coerceAtLeast(compactHeight))
+                    .height(height.coerceAtLeast(ISLAND_COMPACT_HEIGHT))
                     .then(surface)
                     .border(0.5.dp, Color.White.copy(alpha = 0.12f), shape)
                     .clip(shape)
@@ -308,9 +264,7 @@ fun DynamicIsland(
                             onSeekFraction = onSeekFraction,
                             modifier = blurred
                                 .fillMaxWidth()
-                                .height(expandedHeight)
-                                // Below the status bar, where touches arrive.
-                                .padding(top = if (floating) topInset else 0.dp),
+                                .height(ISLAND_EXPANDED_HEIGHT),
                         )
                     } else {
                         CompactIsland(
@@ -318,8 +272,7 @@ fun DynamicIsland(
                             animate = isPlaying && !reduceAnimation,
                             modifier = blurred
                                 .wrapContentSize(Alignment.TopCenter, unbounded = true)
-                                // Level with the camera, not with the taller pill.
-                                .size(ISLAND_COMPACT_WIDTH, if (floating && topInset > 0.dp) topInset else COMPACT_HEIGHT),
+                                .size(ISLAND_COMPACT_WIDTH, ISLAND_COMPACT_HEIGHT),
                         )
                     }
                 }
@@ -329,7 +282,7 @@ fun DynamicIsland(
 }
 
 @Composable
-private fun CompactIsland(song: Song, animate: Boolean, modifier: Modifier) {
+internal fun CompactIsland(song: Song, animate: Boolean, modifier: Modifier) {
     Row(
         modifier = modifier.padding(horizontal = 8.dp),
         horizontalArrangement = Arrangement.SpaceBetween,
@@ -340,7 +293,7 @@ private fun CompactIsland(song: Song, animate: Boolean, modifier: Modifier) {
             contentDescription = song.title,
             contentScale = ContentScale.Crop,
             modifier = Modifier
-                .size(24.dp)
+                .size(22.dp)
                 .clip(CircleShape),
         )
         DotEqualizer(animate)
@@ -362,8 +315,8 @@ private fun DotEqualizer(animate: Boolean) {
     } else {
         0f
     }
-    Canvas(Modifier.size(width = 28.dp, height = 18.dp)) {
-        val radius = 1.6.dp.toPx()
+    Canvas(Modifier.size(width = 22.dp, height = 14.dp)) {
+        val radius = 1.3.dp.toPx()
         val columnStep = size.width / 5
         val rowStep = size.height / 4
         val offsets = floatArrayOf(0f, 0.6f, 0.3f, 0.8f, 0.1f)
@@ -383,7 +336,7 @@ private fun DotEqualizer(animate: Boolean) {
 
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
-private fun ExpandedIsland(
+internal fun ExpandedIsland(
     song: Song,
     isPlaying: Boolean,
     isLoading: Boolean,
@@ -406,7 +359,7 @@ private fun ExpandedIsland(
     val play = vectorResource(Res.drawable.ic_player_play)
     val pause = vectorResource(Res.drawable.ic_player_pause)
 
-    Column(modifier.padding(horizontal = 20.dp, vertical = 14.dp)) {
+    Column(modifier.padding(horizontal = 18.dp, vertical = 10.dp)) {
         AnimatedContent(
             targetState = song,
             contentKey = { it.videoId },
@@ -434,8 +387,8 @@ private fun ExpandedIsland(
                     contentDescription = null,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier
-                        .size(52.dp)
-                        .clip(RoundedCornerShape(14.dp)),
+                        .size(44.dp)
+                        .clip(RoundedCornerShape(11.dp)),
                 )
                 Spacer(Modifier.width(12.dp))
                 Column(Modifier.weight(1f)) {
@@ -443,7 +396,7 @@ private fun ExpandedIsland(
                         text = track.title,
                         color = Color.White,
                         fontFamily = NothingDotDisplay,
-                        fontSize = 19.sp,
+                        fontSize = 16.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -451,14 +404,14 @@ private fun ExpandedIsland(
                         text = track.artist,
                         color = Color.White.copy(alpha = 0.7f),
                         fontFamily = NothingMono,
-                        fontSize = 12.sp,
+                        fontSize = 11.sp,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(4.dp))
         IslandSeekBar(position, durationMs, onSeekFraction)
         Spacer(Modifier.weight(1f))
         Row(
@@ -476,7 +429,7 @@ private fun ExpandedIsland(
                     tint = Color.White,
                     previous = true,
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(30.dp)
                         .graphicsLayer { scaleY = 0.85f },
                 )
             }
@@ -499,7 +452,7 @@ private fun ExpandedIsland(
                         pausePainter = painterResource(Res.drawable.ic_player_pause),
                         contentDescription = stringResource(if (isPlaying) R.string.pause else R.string.play),
                         tint = Color.White,
-                        modifier = Modifier.size(52.dp),
+                        modifier = Modifier.size(42.dp),
                     )
                 }
             }
@@ -512,7 +465,7 @@ private fun ExpandedIsland(
                     contentDescription = stringResource(R.string.widget_next),
                     tint = Color.White,
                     modifier = Modifier
-                        .size(38.dp)
+                        .size(30.dp)
                         .graphicsLayer { scaleY = 0.85f },
                 )
             }
@@ -525,7 +478,7 @@ private fun TransportButton(haptic: Haptic, onClick: () -> Unit, content: @Compo
     val haptics = rememberHaptics()
     Box(
         modifier = Modifier
-            .size(56.dp)
+            .size(48.dp)
             .clip(CircleShape)
             .clickable(role = Role.Button) {
                 haptics.play(haptic)
