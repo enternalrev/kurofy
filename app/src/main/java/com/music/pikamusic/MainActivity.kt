@@ -281,6 +281,7 @@ import com.music.pikamusic.ui.components.GlassNavBar
 import com.music.pikamusic.ui.components.floatingtabbar.rememberFloatingTabBarScrollConnection
 import com.music.pikamusic.ui.components.FrostedTopBar
 import com.music.pikamusic.ui.components.LastfmLoginAlert
+import com.music.pikamusic.ui.components.DynamicIsland
 import com.music.pikamusic.ui.components.LocalAppBackdrop
 import com.music.pikamusic.ui.components.LocalLiquidGlassEnabled
 import com.music.pikamusic.ui.components.backdrop.backdrops.LayerBackdrop
@@ -4507,6 +4508,40 @@ private fun BitChordApp(
                         onActiveTabTap = onActiveTabTap,
                     )
                 }
+
+                // Last, so it draws over the page and the bars.
+                DynamicIsland(
+                    song = player.song,
+                    isPlaying = player.isPlaying,
+                    isLoading = playPauseBusy,
+                    position = player.position,
+                    durationMs = player.durationMs,
+                    hidden = showNowPlaying,
+                    onPlayPause = togglePlayPause,
+                    onNext = {
+                        if (controlsLocked) showHostOnlyNotice() else controller?.seekToNextMediaItem()
+                    },
+                    onPrevious = {
+                        if (controlsLocked) showHostOnlyNotice() else controller?.seekToPrevious()
+                    },
+                    onSeekFraction = { fraction ->
+                        if (controlsLocked) {
+                            showHostOnlyNotice()
+                        } else {
+                            controller?.let { c ->
+                                // Read off the player at the moment of the seek, as
+                                // the full player's scrubber does.
+                                val duration = c.duration
+                                if (duration > 0) {
+                                    c.seekTo(
+                                        (fraction * duration).toLong()
+                                            .coerceIn(0L, (duration - SEEK_END_GUARD_MS).coerceAtLeast(0L)),
+                                    )
+                                }
+                            }
+                        }
+                    },
+                )
             }
 
         }

@@ -260,6 +260,8 @@ fun SettingsScreen(
     val disableBlendEffects by AppSettings.disableBlendEffects.collectAsStateWithLifecycle()
     val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
+    val dynamicIsland by AppSettings.dynamicIsland.collectAsStateWithLifecycle()
+    val dynamicIslandGlass by AppSettings.dynamicIslandGlass.collectAsStateWithLifecycle()
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
     val liquidGlassSupported = isGlassSupported()
     val lyricsBlur by AppSettings.lyricsBlur.collectAsStateWithLifecycle()
@@ -1303,6 +1305,31 @@ fun SettingsScreen(
                         title = progressiveBlurTitle,
                         checked = progressiveBlur,
                         onCheckedChange = AppSettings::setProgressiveBlur,
+                    )
+                }
+            }
+            val dynamicIslandTitle = stringResource(R.string.dynamic_island)
+            row(dynamicIslandTitle, "island", "pill", "player") {
+                SettingsRow(
+                    icon = SfIcons.AutoAwesome,
+                    title = dynamicIslandTitle,
+                    subtitle = stringResource(R.string.dynamic_island_subtitle),
+                    trailing = {
+                        IosSwitch(
+                            checked = dynamicIsland,
+                            onCheckedChange = AppSettings::setDynamicIsland,
+                        )
+                    },
+                    onClick = { AppSettings.setDynamicIsland(!dynamicIsland) },
+                )
+            }
+            if (dynamicIsland && liquidGlass && liquidGlassSupported) {
+                val islandGlassTitle = stringResource(R.string.dynamic_island_glass)
+                row(islandGlassTitle, "island", "glass", divided = false) {
+                    SettingsSubRow(
+                        title = islandGlassTitle,
+                        checked = dynamicIslandGlass,
+                        onCheckedChange = AppSettings::setDynamicIslandGlass,
                     )
                 }
             }
