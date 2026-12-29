@@ -694,7 +694,13 @@ object ListenTogether {
         appContext = context.applicationContext
         prefs = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val rawSaved = prefs.getString(KEY_SERVER, null)?.trim().orEmpty()
-        val normalizedSaved = when (val res = parseAndNormalizeServerUrl(rawSaved)) {
+        val migratedRaw = if (rawSaved.contains("onrender.com", ignoreCase = true)) {
+            prefs.edit().remove(KEY_SERVER).apply()
+            ""
+        } else {
+            rawSaved
+        }
+        val normalizedSaved = when (val res = parseAndNormalizeServerUrl(migratedRaw)) {
             is ServerUrlValidationResult.Valid -> res.normalizedUrl
             is ServerUrlValidationResult.Invalid -> ""
         }

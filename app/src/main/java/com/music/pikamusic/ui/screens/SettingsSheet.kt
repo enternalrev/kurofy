@@ -220,6 +220,7 @@ fun SettingsScreen(
     onConfirmBitPerfect: (BitPerfectMode) -> Unit,
     /** Asks before a DAC with no settable volume may play at full scale. */
     onConfirmFixedVolume: () -> Unit,
+    onLab: () -> Unit = {},
     contentPadding: PaddingValues,
     modifier: Modifier = Modifier,
     /**
@@ -477,6 +478,17 @@ fun SettingsScreen(
                 placeholder = stringResource(R.string.settings_search_hint),
                 modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 4.dp),
             )
+
+            SearchableSettingsGroup(search) {
+                row("Kurofy Lab", "lab", "tools", "sleep", "bpm", "tuner", "metronome") {
+                    SettingsRow(
+                        icon = SfIcons.AutoAwesome,
+                        title = "Kurofy Lab",
+                        subtitle = "22 audio, tuner, BPM & Nothing UI tools",
+                        onClick = onLab,
+                    )
+                }
+            }
 
             SearchableSettingsGroup(search) {
                 val accountTitle = stringResource(R.string.account_integrations)

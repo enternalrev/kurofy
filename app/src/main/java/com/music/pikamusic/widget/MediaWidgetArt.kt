@@ -119,6 +119,7 @@ internal object MediaWidgetArt {
         val blurRegion = (bandPx * BLUR_REGION_SCALE).coerceIn(1, heightPx)
         canvas.blurBottom(composed, blurRegion, bandPx)
         canvas.scrimBottom(bandPx)
+        canvas.drawNothingDotMatrix(widthPx, heightPx, topY = (heightPx - bandPx).coerceAtLeast(0))
 
         val rounded = composed.withRoundedCorners(cornerRadiusPx)
         composed.recycle()
@@ -161,6 +162,24 @@ internal object MediaWidgetArt {
         square.recycle()
         composites.put(circleKey(key, sizePx), round)
         return round
+    }
+
+    private fun Canvas.drawNothingDotMatrix(widthPx: Int, heightPx: Int, topY: Int) {
+        val step = (minOf(widthPx, heightPx) / 14f).coerceIn(10f, 22f)
+        val radius = (step * 0.11f).coerceIn(1.2f, 2.4f)
+        val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.FILL
+            color = 0x26FFFFFF
+        }
+        var y = topY + step * 0.5f
+        while (y < heightPx) {
+            var x = step * 0.5f
+            while (x < widthPx) {
+                drawCircle(x, y, radius, dotPaint)
+                x += step
+            }
+            y += step
+        }
     }
 
     /** [circle]'s result if it has already been drawn. @see peek */
@@ -229,6 +248,17 @@ internal object MediaWidgetArt {
                 )
             },
         )
+
+        // Nothing OS dot-matrix overlay + hairline border for the 4×1 capsule
+        canvas.drawColor(0x880A0A0C.toInt())
+        canvas.drawNothingDotMatrix(widthPx, heightPx, topY = 0)
+        val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2f
+            color = 0x38FFFFFF
+        }
+        val r = heightPx / 2f
+        canvas.drawRoundRect(RectF(1f, 1f, widthPx - 1f, heightPx - 1f), r, r, borderPaint)
 
         // A little of the wallpaper through it too, so the capsule sits on
         // the home screen rather than being pasted over it.

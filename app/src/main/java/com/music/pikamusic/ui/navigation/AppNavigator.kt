@@ -55,6 +55,9 @@ sealed interface AppRoute {
 
     /** The Equalizer's list of preset curves. */
     data object EqualizerPresets : AppRoute
+
+    /** Kurofy Lab — 22 Nothing-OS-styled audio, player, UI, and diagnostic tools. */
+    data object Lab : AppRoute
 }
 
 /**

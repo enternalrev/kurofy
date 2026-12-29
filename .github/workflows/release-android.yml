@@ -73,10 +73,9 @@ jobs:
         run: |
           cat > dist/RELEASE_NOTES.md <<EOF
           ## What's New in Kurofy ${TAG_NAME}
-          - **Complete Kurofy Rebrand**: Replaced all remaining legacy PikaMusic / BitChord strings across Phone, TV, Discord Rich Presence, Replay, Scrobbling, and Addon errors.
-          - **Nothing OS Widgets**: Home-screen playback widgets now use the Nothing dot-matrix (`Doto`) + `Space Mono` fonts, matching double-triangle player transport icons, and a `#D71921` Nothing Red play/pause button.
-          - **Nothing UI + Liquid Glass**: Polished `KUROFY OS` updater dialog, `Doto` + `Space Grotesk` + `Space Mono` typography, and all 21 Kurofy launcher icon styles while keeping Liquid Glass intact.
-          - **In-App & GitHub Updater**: Older versions automatically show the in-app update prompt with progress, SHA-256 verification, and one-tap APK install.
+          - **Listen Together Fixed**: Switched default party server to the live `api.bitchord.kushagrasingh.in` endpoint, added automatic migration off the dead `onrender.com` URL, and added `kurofy://party` invite link support.
+          - **Nothing OS Dot-Matrix Widgets**: Added a crisp Nothing OS dot-matrix grid overlay & hairline border to all player widgets (`2×2`, `4×1` capsule, `4×2` wide) alongside `Doto` + `Space Mono` fonts and `#D71921` transport controls.
+          - **Kurofy Lab (22 New Tools)**: Added `Settings -> Kurofy Lab` with Sleep Timer, Playback Speed presets, Focus Tone Generator (`40Hz`–`528Hz`), `440Hz` Instrument Tuner, Tap BPM Counter, Visual Metronome, Crossfade/Seek/EQ quick controls, Ear Safety Volume Advisor, and Diagnostics/Update Check.
           EOF
 
           gh release create "$TAG_NAME" \
