@@ -159,6 +159,7 @@ import com.music.pikamusic.playback.smart.AutomixAnalysisSource
 import com.music.pikamusic.playback.smart.VersionAudioAligner
 import com.music.pikamusic.ui.player.discardBlockedAutoMixAmbient
 import com.music.pikamusic.ui.player.prefetchAutoMixArtwork
+import com.music.pikamusic.ui.components.FloatingDynamicIsland
 import com.music.pikamusic.widget.MediaWidget
 import com.music.pikamusic.widget.MediaWidgetSnapshot
 import com.music.pikamusic.wear.WearBridge
@@ -1957,6 +1958,7 @@ class PlaybackService : MediaLibraryService() {
         } else {
             MediaWidgetSnapshot.save(this, MediaWidgetSnapshot.EMPTY)
             MediaWidget.refresh(this)
+            FloatingDynamicIsland.sync(this, MediaWidgetSnapshot.EMPTY)
         }
         // History pings fire once a track is actually audible — both when
         // playback starts and when the queue moves on while already playing.
@@ -7036,6 +7038,7 @@ class PlaybackService : MediaLibraryService() {
             // Clearing the queue is a real state: do not leave the launcher
             // and the watch showing the last track's controls forever.
             MediaWidgetSnapshot.save(this, MediaWidgetSnapshot.EMPTY)
+            FloatingDynamicIsland.sync(this, MediaWidgetSnapshot.EMPTY)
             return
         }
         // LikeState only knows ratings this process has seen: a fresh service
@@ -7064,6 +7067,7 @@ class PlaybackService : MediaLibraryService() {
         )
         MediaWidgetSnapshot.save(this, snapshot)
         MediaWidget.refresh(this)
+        FloatingDynamicIsland.sync(this, snapshot)
         // The watch app follows the widget — same moments, same snapshot.
         WearBridge.publish(this, snapshot, reported, playing)
     }
@@ -8680,6 +8684,7 @@ class PlaybackService : MediaLibraryService() {
         // swipe-away, so a widget left on the home screen would sit there with a
         // pause glyph on a service that no longer exists.
         publishWidgetState(playing = false)
+        FloatingDynamicIsland.hide(this)
         lyricsTickerJob?.cancel()
         lyricsTickerJob = null
         serviceLyricsJob?.cancel()

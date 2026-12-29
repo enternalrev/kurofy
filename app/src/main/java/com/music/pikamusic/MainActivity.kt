@@ -508,6 +508,7 @@ class MainActivity : AppCompatActivity() {
                         windowHeight = maxHeight,
                         appBackdrop = appBackdrop,
                     )
+                    DynamicIslandOverlayHost()
                 }
                 }
             }
@@ -524,6 +525,54 @@ class MainActivity : AppCompatActivity() {
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
         handleDacVolumeKey(event) || super.dispatchKeyEvent(event)
+
+    @Composable
+    private fun DynamicIslandOverlayHost() {
+        val context = LocalContext.current
+        val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+        val onboardingComplete by AppSettings.onboardingComplete.collectAsStateWithLifecycle()
+        val islandEnabled by AppSettings.dynamicIsland.collectAsStateWithLifecycle()
+        val prompted by AppSettings.dynamicIslandOverlayPrompted.collectAsStateWithLifecycle()
+        var showPrompt by remember { mutableStateOf(false) }
+
+        LaunchedEffect(onboardingComplete, islandEnabled, prompted) {
+            if (onboardingComplete && islandEnabled && !prompted && !com.music.pikamusic.ui.components.FloatingDynamicIsland.canDrawOverlays(context)) {
+                showPrompt = true
+            }
+        }
+
+        DisposableEffect(lifecycleOwner) {
+            val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+                when (event) {
+                    androidx.lifecycle.Lifecycle.Event.ON_RESUME ->
+                        com.music.pikamusic.ui.components.FloatingDynamicIsland.setAppForeground(context, true)
+                    androidx.lifecycle.Lifecycle.Event.ON_PAUSE,
+                    androidx.lifecycle.Lifecycle.Event.ON_STOP ->
+                        com.music.pikamusic.ui.components.FloatingDynamicIsland.setAppForeground(context, false)
+                    else -> Unit
+                }
+            }
+            lifecycleOwner.lifecycle.addObserver(observer)
+            onDispose {
+                lifecycleOwner.lifecycle.removeObserver(observer)
+                com.music.pikamusic.ui.components.FloatingDynamicIsland.setAppForeground(context, false)
+            }
+        }
+
+        if (showPrompt) {
+            com.music.pikamusic.ui.components.DynamicIslandOverlayPermissionDialog(
+                onGrant = {
+                    showPrompt = false
+                    AppSettings.setDynamicIslandOverlayPrompted()
+                    com.music.pikamusic.ui.components.FloatingDynamicIsland.openOverlayPermissionSettings(context)
+                },
+                onDismiss = {
+                    showPrompt = false
+                    AppSettings.setDynamicIslandOverlayPrompted()
+                },
+            )
+        }
+    }
 
     /**
      * Requests a window refresh rate without forcing a display mode or

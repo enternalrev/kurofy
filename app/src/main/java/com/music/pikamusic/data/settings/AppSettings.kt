@@ -576,6 +576,9 @@ object AppSettings {
     /** Draws the island in Liquid Glass instead of black, honoured only while [liquidGlass] is on. */
     val dynamicIslandGlass = MutableStateFlow(false)
 
+    /** Whether we have already asked for SYSTEM_ALERT_WINDOW so the island can float when closed. */
+    val dynamicIslandOverlayPrompted = MutableStateFlow(false)
+
     /**
      * Blurs what scrolls under the status bar and the top controls, easing out
      * just below them, instead of fading it to the page colour. A Liquid Glass
@@ -1172,6 +1175,7 @@ object AppSettings {
         glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
         dynamicIsland.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND, true)
         dynamicIslandGlass.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND_GLASS, false)
+        dynamicIslandOverlayPrompted.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND_OVERLAY_PROMPTED, false)
         progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, false)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
@@ -1733,6 +1737,11 @@ object AppSettings {
     fun setDynamicIslandGlass(value: Boolean) {
         dynamicIslandGlass.value = value
         prefs.edit().putBoolean(KEY_DYNAMIC_ISLAND_GLASS, value).apply()
+    }
+
+    fun setDynamicIslandOverlayPrompted() {
+        dynamicIslandOverlayPrompted.value = true
+        prefs.edit().putBoolean(KEY_DYNAMIC_ISLAND_OVERLAY_PROMPTED, true).apply()
     }
 
     fun setGlassPerformance(value: Boolean) {
@@ -2552,6 +2561,7 @@ object AppSettings {
     private const val KEY_GLASS_PERFORMANCE = "glass_performance"
     private const val KEY_DYNAMIC_ISLAND = "dynamic_island"
     private const val KEY_DYNAMIC_ISLAND_GLASS = "dynamic_island_glass"
+    private const val KEY_DYNAMIC_ISLAND_OVERLAY_PROMPTED = "dynamic_island_overlay_prompted"
     private const val KEY_PROGRESSIVE_BLUR = "progressive_blur"
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
     private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"

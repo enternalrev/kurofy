@@ -41,8 +41,8 @@ buildscript {
  * No "v" in the name — the in-app updater reads it as a number; the "v" is the
  * release tag's alone.
  */
-extra["pikamusicVersionCode"] = 4
-extra["pikamusicVersionName"] = "1.2.0"
+extra["pikamusicVersionCode"] = 5
+extra["pikamusicVersionName"] = "1.3.0"
 
 /*
  * Bump this by hand before cutting each sideloaded test build ("beta2",

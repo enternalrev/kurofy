@@ -149,7 +149,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import com.music.pikamusic.ui.components.PillSegmentedControl
+import com.music.pikamusic.ui.components.FloatingDynamicIsland
+import com.music.pikamusic.ui.components.DynamicIslandOverlayPermissionDialog
 import com.music.pikamusic.ui.components.isGlassSupported
+import com.music.pikamusic.widget.MediaWidgetSnapshot
 import com.music.pikamusic.ui.components.lightweightLiquidGlass
 import com.music.pikamusic.ui.components.pikaPressScale
 import com.music.pikamusic.ui.components.languageDisplayNameRes
@@ -262,6 +265,7 @@ fun SettingsScreen(
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
     val dynamicIsland by AppSettings.dynamicIsland.collectAsStateWithLifecycle()
     val dynamicIslandGlass by AppSettings.dynamicIslandGlass.collectAsStateWithLifecycle()
+    var showOverlayPermissionPrompt by remember { mutableStateOf(false) }
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
     val liquidGlassSupported = isGlassSupported()
     val lyricsBlur by AppSettings.lyricsBlur.collectAsStateWithLifecycle()
@@ -1317,10 +1321,25 @@ fun SettingsScreen(
                     trailing = {
                         IosSwitch(
                             checked = dynamicIsland,
-                            onCheckedChange = AppSettings::setDynamicIsland,
+                            onCheckedChange = { enabled ->
+                                AppSettings.setDynamicIsland(enabled)
+                                if (enabled && !FloatingDynamicIsland.canDrawOverlays(context)) {
+                                    showOverlayPermissionPrompt = true
+                                } else {
+                                    FloatingDynamicIsland.sync(context, MediaWidgetSnapshot.load(context))
+                                }
+                            },
                         )
                     },
-                    onClick = { AppSettings.setDynamicIsland(!dynamicIsland) },
+                    onClick = {
+                        val next = !dynamicIsland
+                        AppSettings.setDynamicIsland(next)
+                        if (next && !FloatingDynamicIsland.canDrawOverlays(context)) {
+                            showOverlayPermissionPrompt = true
+                        } else {
+                            FloatingDynamicIsland.sync(context, MediaWidgetSnapshot.load(context))
+                        }
+                    },
                 )
             }
             if (dynamicIsland && liquidGlass && liquidGlassSupported) {
@@ -2224,6 +2243,20 @@ fun SettingsScreen(
                 TextButton(onClick = { showPerformanceConfirmation = false }) {
                     Text(stringResource(R.string.not_yet))
                 }
+            },
+        )
+    }
+
+    if (showOverlayPermissionPrompt) {
+        DynamicIslandOverlayPermissionDialog(
+            onGrant = {
+                showOverlayPermissionPrompt = false
+                AppSettings.setDynamicIslandOverlayPrompted()
+                FloatingDynamicIsland.openOverlayPermissionSettings(context)
+            },
+            onDismiss = {
+                showOverlayPermissionPrompt = false
+                AppSettings.setDynamicIslandOverlayPrompted()
             },
         )
     }

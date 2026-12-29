@@ -73,9 +73,9 @@ jobs:
         run: |
           cat > dist/RELEASE_NOTES.md <<EOF
           ## What's New in Kurofy ${TAG_NAME}
-          - **Listen Together Fixed**: Switched default party server to the live `api.bitchord.kushagrasingh.in` endpoint, added automatic migration off the dead `onrender.com` URL, and added `kurofy://party` invite link support.
-          - **Nothing OS Dot-Matrix Widgets**: Added a crisp Nothing OS dot-matrix grid overlay & hairline border to all player widgets (`2×2`, `4×1` capsule, `4×2` wide) alongside `Doto` + `Space Mono` fonts and `#D71921` transport controls.
-          - **Kurofy Lab (22 New Tools)**: Added `Settings -> Kurofy Lab` with Sleep Timer, Playback Speed presets, Focus Tone Generator (`40Hz`–`528Hz`), `440Hz` Instrument Tuner, Tap BPM Counter, Visual Metronome, Crossfade/Seek/EQ quick controls, Ear Safety Volume Advisor, and Diagnostics/Update Check.
+          - **Floating Dynamic Island Over Camera Cutout**: Your Nothing-OS Dynamic Island (`DynamicIsland.kt`) now floats directly on the camera cutout (`LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES`) and seamlessly switches to a system-level `FloatingDynamicIsland` overlay (`SYSTEM_ALERT_WINDOW`) when you leave or close the app while music is playing.
+          - **Floating Permission Prompt**: Automatically prompts for *Display over other apps* permission (and when toggling Dynamic Island in Settings) so floating works outside the app.
+          - **Includes all v1.2.0 fixes**: Live Listen Together server, Nothing OS dot-matrix widgets, and Kurofy Lab (22 tools).
           EOF
 
           gh release create "$TAG_NAME" \
