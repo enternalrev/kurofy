@@ -21,6 +21,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
@@ -44,6 +45,12 @@ val LocalLiquidGlassEnabled = staticCompositionLocalOf { false }
 
 /** The backdrop content (app UI) that a liquid glass surface samples from. */
 val LocalAppBackdrop = staticCompositionLocalOf<Backdrop> { error("No AppBackdrop provided") }
+
+/**
+ * Whether an overlay window (which cannot sample [LocalAppBackdrop]) has
+ * system cross-window blur-behind active via `WindowManager.LayoutParams.FLAG_BLUR_BEHIND`.
+ */
+val LocalOverlayBlurBehindActive = compositionLocalOf { false }
 
 /**
  * Where a [liquidGlass] surface composed under it also records the glass it
@@ -266,4 +273,73 @@ fun Modifier.liquidGlass(
         exportedBackdrop = exportedBackdrop,
         backdropScale = resolutionScale,
     )
+}
+
+/**
+ * Liquid glass surface for system overlay windows (`TYPE_APPLICATION_OVERLAY`)
+ * that cannot sample [LocalAppBackdrop].
+ *
+ * When [LocalOverlayBlurBehindActive] is true, the window itself blurs behind
+ * via `WindowManager.LayoutParams.FLAG_BLUR_BEHIND`, so this applies the same
+ * translucent tint, subtle depth sheen, and directional [HighlightElement] rim
+ * as [liquidGlass]. When cross-window blur is unavailable (e.g. battery saver
+ * or OEM restriction), it falls back gracefully to a higher-opacity smoked
+ * glass fill so foreground content remains legible. Under
+ * [AppSettings.reduceDynamicBlur], it renders a solid surface matching [liquidGlass].
+ */
+@Composable
+fun Modifier.overlayLiquidGlass(
+    shape: CornerBasedShape,
+    surfaceTint: Color? = null,
+): Modifier {
+    if (!isGlassSupported()) return this
+    val reduceDynamicBlur by AppSettings.reduceDynamicBlur.collectAsStateWithLifecycle()
+    if (reduceDynamicBlur) {
+        return background(MaterialTheme.colorScheme.surface, shape)
+            .border(GLASS_EDGE_WIDTH, GLASS_EDGE_COLOR, shape)
+    }
+    val blurBehindActive = LocalOverlayBlurBehindActive.current
+    val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
+    val themeTint = if (MaterialTheme.colorScheme.surface.luminance() > 0.5f) {
+        Color(0xFFFAFAFA)
+    } else {
+        Color(0xFF121216)
+    }
+    val baseTint = surfaceTint ?: themeTint.copy(alpha = SURFACE_OPACITY)
+    val resolvedTint = if (blurBehindActive) {
+        baseTint
+    } else {
+        baseTint.copy(alpha = maxOf(baseTint.alpha, 0.80f))
+    }
+    val shapeProvider = remember(shape) { ShapeProvider { shape } }
+
+    return clip(shape)
+        .background(color = resolvedTint, shape = shape)
+        .then(
+            if (!glassPerformance) {
+                Modifier.background(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = if (blurBehindActive) 0.08f else 0.12f),
+                            Color.Transparent,
+                            Color.Black.copy(alpha = 0.12f),
+                        ),
+                    ),
+                    shape = shape,
+                )
+            } else {
+                Modifier
+            },
+        )
+        .then(
+            HighlightElement(
+                shapeProvider = shapeProvider,
+                highlight = {
+                    Highlight(
+                        width = 0.65.dp,
+                        style = HighlightStyle.Default(angle = 45f, falloff = 1.0f),
+                    )
+                },
+            ),
+        )
 }

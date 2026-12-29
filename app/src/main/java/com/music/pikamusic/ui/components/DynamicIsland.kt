@@ -163,8 +163,7 @@ fun DynamicIsland(
             visible = visible,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(start = 12.dp, top = 4.dp, end = 12.dp),
+                .padding(start = 12.dp, top = 2.dp, end = 12.dp),
             enter = if (reduceAnimation) EnterTransition.None else fadeIn() + scaleIn(initialScale = 0.2f),
             exit = if (reduceAnimation) ExitTransition.None else fadeOut() + scaleOut(targetScale = 0.2f),
         ) {

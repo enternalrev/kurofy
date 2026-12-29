@@ -490,7 +490,7 @@ fun SettingsScreen(
                     SettingsRow(
                         icon = SfIcons.AutoAwesome,
                         title = "Kurofy Lab",
-                        subtitle = "22 audio, tuner, BPM & Nothing UI tools",
+                        subtitle = "42 audio, focus, Nothing UI & diagnostic tools",
                         onClick = onLab,
                     )
                 }
