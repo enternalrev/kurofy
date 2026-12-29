@@ -185,13 +185,10 @@ fun DynamicIsland(
             val corner by animateDpAsState(if (open) 42.dp else 18.dp, sizeSpec, label = "r")
             val shape = RoundedCornerShape(corner.coerceAtLeast(0.dp))
             val useGlass = glass && LocalLiquidGlassEnabled.current && isGlassSupported()
-            val surface = when {
-                !useGlass -> Modifier.background(Color.Black, shape)
-                inOverlay -> Modifier.overlayLiquidGlass(
-                    shape = shape,
-                    surfaceTint = Color(0xFF121216).copy(alpha = 0.40f),
-                )
-                else -> Modifier.liquidGlass(shape, surfaceTint = Color(0xFF121216).copy(alpha = 0.40f))
+            val surface = if (useGlass) {
+                Modifier.liquidGlass(shape, surfaceTint = Color(0xFF121216).copy(alpha = 0.40f))
+            } else {
+                Modifier.background(Color.Black, shape)
             }
 
             val haptics = rememberHaptics()
