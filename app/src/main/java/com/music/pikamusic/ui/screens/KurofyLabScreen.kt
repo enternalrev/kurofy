@@ -57,7 +57,7 @@ import com.music.pikamusic.BuildConfig
 import com.music.pikamusic.data.AppUpdateChecker
 import com.music.pikamusic.data.settings.AccentColor
 import com.music.pikamusic.data.settings.AppSettings
-import com.music.pikamusic.data.settings.EqualizerPreset
+import com.music.pikamusic.playback.EqualizerPreset
 import com.music.pikamusic.ui.theme.NothingBrandPill
 import com.music.pikamusic.ui.theme.NothingTokens
 import com.music.pikamusic.ui.theme.nothingCard
@@ -406,7 +406,7 @@ fun KurofyLabScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     EqualizerPreset.entries.take(6).forEach { preset ->
-                        LabChip(preset.label.uppercase(), selected = eqPreset == preset) {
+                        LabChip(preset.name.replace('_', ' '), selected = eqPreset == preset) {
                             AppSettings.setEqualizerEnabled(true)
                             AppSettings.setEqualizerPreset(preset)
                         }

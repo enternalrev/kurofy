@@ -3131,7 +3131,7 @@ private fun BitChordApp(
                         if (pageRoute == AppRoute.Lab) {
                             com.music.pikamusic.ui.screens.KurofyLabScreen(
                                 contentPadding = listPadding,
-                                onPausePlayback = { player.pause() },
+                                onPausePlayback = { if (player.isPlaying) togglePlayPause() },
                             )
                         } else if (pageRoute == AppRoute.History) {
                             HistoryScreen(
