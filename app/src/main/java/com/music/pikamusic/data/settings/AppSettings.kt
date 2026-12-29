@@ -570,15 +570,6 @@ object AppSettings {
      */
     val glassPerformance = MutableStateFlow(false)
 
-    /** The pill under the status bar while a song is loaded. See `DynamicIsland`. */
-    val dynamicIsland = MutableStateFlow(true)
-
-    /** Draws the island in Liquid Glass instead of black, honoured only while [liquidGlass] is on. */
-    val dynamicIslandGlass = MutableStateFlow(false)
-
-    /** Whether we have already asked for SYSTEM_ALERT_WINDOW so the island can float when closed. */
-    val dynamicIslandOverlayPrompted = MutableStateFlow(false)
-
     /**
      * Blurs what scrolls under the status bar and the top controls, easing out
      * just below them, instead of fading it to the page colour. A Liquid Glass
@@ -1173,9 +1164,6 @@ object AppSettings {
         disableBlendEffects.value = prefs.getBoolean(KEY_DISABLE_BLEND_EFFECTS, false)
         liquidGlass.value = prefs.getBoolean(KEY_LIQUID_GLASS, true)
         glassPerformance.value = prefs.getBoolean(KEY_GLASS_PERFORMANCE, false)
-        dynamicIsland.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND, true)
-        dynamicIslandGlass.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND_GLASS, false)
-        dynamicIslandOverlayPrompted.value = prefs.getBoolean(KEY_DYNAMIC_ISLAND_OVERLAY_PROMPTED, false)
         progressiveBlur.value = prefs.getBoolean(KEY_PROGRESSIVE_BLUR, false)
         lyricsBlur.value = prefs.getBoolean(KEY_LYRICS_BLUR, true)
         lyricsOffsetMs.value = prefs.getInt(KEY_LYRICS_OFFSET_MS, 0)
@@ -1727,21 +1715,6 @@ object AppSettings {
     fun setLiquidGlass(value: Boolean) {
         liquidGlass.value = value
         prefs.edit().putBoolean(KEY_LIQUID_GLASS, value).apply()
-    }
-
-    fun setDynamicIsland(value: Boolean) {
-        dynamicIsland.value = value
-        prefs.edit().putBoolean(KEY_DYNAMIC_ISLAND, value).apply()
-    }
-
-    fun setDynamicIslandGlass(value: Boolean) {
-        dynamicIslandGlass.value = value
-        prefs.edit().putBoolean(KEY_DYNAMIC_ISLAND_GLASS, value).apply()
-    }
-
-    fun setDynamicIslandOverlayPrompted() {
-        dynamicIslandOverlayPrompted.value = true
-        prefs.edit().putBoolean(KEY_DYNAMIC_ISLAND_OVERLAY_PROMPTED, true).apply()
     }
 
     fun setGlassPerformance(value: Boolean) {
@@ -2559,9 +2532,6 @@ object AppSettings {
     private const val KEY_DISABLE_BLEND_EFFECTS = "disable_blend_effects"
     private const val KEY_LIQUID_GLASS = "liquid_glass"
     private const val KEY_GLASS_PERFORMANCE = "glass_performance"
-    private const val KEY_DYNAMIC_ISLAND = "dynamic_island"
-    private const val KEY_DYNAMIC_ISLAND_GLASS = "dynamic_island_glass"
-    private const val KEY_DYNAMIC_ISLAND_OVERLAY_PROMPTED = "dynamic_island_overlay_prompted"
     private const val KEY_PROGRESSIVE_BLUR = "progressive_blur"
     private const val KEY_LYRICS_BLUR = "lyrics_blur"
     private const val KEY_LYRICS_OFFSET_MS = "lyrics_offset_ms"

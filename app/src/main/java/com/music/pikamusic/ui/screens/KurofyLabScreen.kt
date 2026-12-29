@@ -62,12 +62,9 @@ import com.music.pikamusic.data.settings.BitPerfectMode
 import com.music.pikamusic.data.settings.DownloadQuality
 import com.music.pikamusic.data.settings.OutputPcmMode
 import com.music.pikamusic.playback.EqualizerPreset
-import com.music.pikamusic.ui.components.DynamicIslandOverlayPermissionDialog
-import com.music.pikamusic.ui.components.FloatingDynamicIsland
 import com.music.pikamusic.ui.theme.NothingBrandPill
 import com.music.pikamusic.ui.theme.NothingTokens
 import com.music.pikamusic.ui.theme.nothingCard
-import com.music.pikamusic.widget.MediaWidgetSnapshot
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -122,8 +119,6 @@ fun KurofyLabScreen(
     val cellQuality by AppSettings.audioQualityCellular.collectAsStateWithLifecycle()
     val dlQuality by AppSettings.downloadQuality.collectAsStateWithLifecycle()
     val wifiOnlyDl by AppSettings.wifiOnlyDownloads.collectAsStateWithLifecycle()
-    val dynamicIsland by AppSettings.dynamicIsland.collectAsStateWithLifecycle()
-    val dynamicIslandGlass by AppSettings.dynamicIslandGlass.collectAsStateWithLifecycle()
     val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
     val glassPerf by AppSettings.glassPerformance.collectAsStateWithLifecycle()
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
@@ -140,8 +135,6 @@ fun KurofyLabScreen(
     val canvasCellular by AppSettings.canvasOverCellular.collectAsStateWithLifecycle()
     val fullBleedArt by AppSettings.fullBleedArtwork.collectAsStateWithLifecycle()
     val showTotalDur by AppSettings.showTotalDuration.collectAsStateWithLifecycle()
-
-    var showOverlayPermissionDialog by remember { mutableStateOf(false) }
 
     // 1. Sleep timer
     var sleepRemainingSec by remember { mutableIntStateOf(0) }
@@ -832,23 +825,14 @@ fun KurofyLabScreen(
             }
         }
 
-        // #34–38 Dynamic Island, Liquid Glass & Player UI
+        // #34–38 Liquid Glass & Player UI
         item {
-            LabCard(title = "34–38 • DYNAMIC ISLAND & LIQUID GLASS") {
-                LabSwitchRow("34 • Dynamic Island", dynamicIsland) { enabled ->
-                    AppSettings.setDynamicIsland(enabled)
-                    if (enabled && !FloatingDynamicIsland.canDrawOverlays(context)) {
-                        showOverlayPermissionDialog = true
-                    } else {
-                        FloatingDynamicIsland.sync(context, MediaWidgetSnapshot.load(context))
-                    }
-                }
-                LabSwitchRow("35 • Dynamic Island Liquid Glass", dynamicIslandGlass) { AppSettings.setDynamicIslandGlass(it) }
-                LabSwitchRow("36 • Liquid Glass Engine", liquidGlass) { AppSettings.setLiquidGlass(it) }
-                LabSwitchRow("37 • Glass Performance Mode", glassPerf) { AppSettings.setGlassPerformance(it) }
-                LabSwitchRow("38 • Progressive Top Blur", progressiveBlur) { AppSettings.setProgressiveBlur(it) }
-                LabSwitchRow("Full-Bleed Player Artwork", fullBleedArt) { AppSettings.setFullBleedArtwork(it) }
-                LabSwitchRow("Show Total Track Duration", showTotalDur) { AppSettings.setShowTotalDuration(it) }
+            LabCard(title = "34–38 • LIQUID GLASS & PLAYER UI") {
+                LabSwitchRow("34 • Liquid Glass Engine", liquidGlass) { AppSettings.setLiquidGlass(it) }
+                LabSwitchRow("35 • Glass Performance Mode", glassPerf) { AppSettings.setGlassPerformance(it) }
+                LabSwitchRow("36 • Progressive Top Blur", progressiveBlur) { AppSettings.setProgressiveBlur(it) }
+                LabSwitchRow("37 • Full-Bleed Player Artwork", fullBleedArt) { AppSettings.setFullBleedArtwork(it) }
+                LabSwitchRow("38 • Show Total Track Duration", showTotalDur) { AppSettings.setShowTotalDuration(it) }
                 LabSwitchRow("Minimal Player (Hide Volume)", hideVolumeBar) { AppSettings.setHideVolumeBar(it) }
                 LabSwitchRow("Immersive Player (Hide Status)", hideStatusBar) { AppSettings.setHideStatusBarInPlayer(it) }
             }
@@ -897,7 +881,6 @@ fun KurofyLabScreen(
                         val report = buildString {
                             appendLine("Kurofy v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
                             appendLine("Device: ${Build.MANUFACTURER} ${Build.MODEL} (API ${Build.VERSION.SDK_INT})")
-                            appendLine("Dynamic Island: $dynamicIsland (overlay=${FloatingDynamicIsland.canDrawOverlays(context)})")
                             appendLine("Liquid Glass: $liquidGlass | BitPerfect: $bitPerfect | PCM: $pcmMode")
                             appendLine("WiFi Quality: $wifiQuality | Cell Quality: $cellQuality | Cache: ${String.format("%.1f MB", cacheMb)}")
                         }
@@ -920,20 +903,6 @@ fun KurofyLabScreen(
                 )
             }
         }
-    }
-
-    if (showOverlayPermissionDialog) {
-        DynamicIslandOverlayPermissionDialog(
-            onGrant = {
-                showOverlayPermissionDialog = false
-                AppSettings.setDynamicIslandOverlayPrompted()
-                FloatingDynamicIsland.openOverlayPermissionSettings(context)
-            },
-            onDismiss = {
-                showOverlayPermissionDialog = false
-                AppSettings.setDynamicIslandOverlayPrompted()
-            },
-        )
     }
 }
 

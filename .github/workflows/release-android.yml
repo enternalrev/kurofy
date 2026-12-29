@@ -73,8 +73,8 @@ jobs:
         run: |
           cat > dist/RELEASE_NOTES.md <<'EOF'
           ## What's New in Kurofy
-          - **Higher Camera-Cutout Dynamic Island**: Moved both the floating overlay (`y = 0`) and in-app `DynamicIsland` higher up onto the camera cutout.
-          - **Kurofy Lab Expanded to 42 Tools**: Added 20 new tools — White/Pink/Brown Noise Generator, Stereo L/R Balance, Speaker Channel Test, Pomodoro 25/5 Focus Timer, Binaural Beats (`6Hz`–`40Hz`), Practice Lap Counter, Bit-Perfect USB DAC & PCM 16/32-bit switches, Wi-Fi/Cellular/Download Quality Ceilings, Dynamic Island & Liquid Glass Studio controls, Lyrics/Queue/Feed quick toggles, Audio Cache Inspector, and One-Tap Diagnostic Report Copy.
+          - **Removed Dynamic Island**: Completely removed Dynamic Island and overlay permission prompts for a cleaner, distraction-free player.
+          - **Kurofy Lab (42 Tools)**: Includes White/Pink/Brown Noise Generator, Stereo L/R Balance, Speaker Channel Test, Pomodoro 25/5 Focus Timer, Binaural Beats, Practice Lap Counter, Bit-Perfect USB DAC & PCM 16/32-bit switches, Quality Ceilings, Liquid Glass Studio, Cache Inspector, and Diagnostics.
           EOF
 
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then

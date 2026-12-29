@@ -149,10 +149,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import com.music.pikamusic.ui.components.PillSegmentedControl
-import com.music.pikamusic.ui.components.FloatingDynamicIsland
-import com.music.pikamusic.ui.components.DynamicIslandOverlayPermissionDialog
 import com.music.pikamusic.ui.components.isGlassSupported
-import com.music.pikamusic.widget.MediaWidgetSnapshot
 import com.music.pikamusic.ui.components.lightweightLiquidGlass
 import com.music.pikamusic.ui.components.pikaPressScale
 import com.music.pikamusic.ui.components.languageDisplayNameRes
@@ -263,9 +260,6 @@ fun SettingsScreen(
     val disableBlendEffects by AppSettings.disableBlendEffects.collectAsStateWithLifecycle()
     val liquidGlass by AppSettings.liquidGlass.collectAsStateWithLifecycle()
     val glassPerformance by AppSettings.glassPerformance.collectAsStateWithLifecycle()
-    val dynamicIsland by AppSettings.dynamicIsland.collectAsStateWithLifecycle()
-    val dynamicIslandGlass by AppSettings.dynamicIslandGlass.collectAsStateWithLifecycle()
-    var showOverlayPermissionPrompt by remember { mutableStateOf(false) }
     val progressiveBlur by AppSettings.progressiveBlur.collectAsStateWithLifecycle()
     val liquidGlassSupported = isGlassSupported()
     val lyricsBlur by AppSettings.lyricsBlur.collectAsStateWithLifecycle()
@@ -1312,46 +1306,6 @@ fun SettingsScreen(
                     )
                 }
             }
-            val dynamicIslandTitle = stringResource(R.string.dynamic_island)
-            row(dynamicIslandTitle, "island", "pill", "player") {
-                SettingsRow(
-                    icon = SfIcons.AutoAwesome,
-                    title = dynamicIslandTitle,
-                    subtitle = stringResource(R.string.dynamic_island_subtitle),
-                    trailing = {
-                        IosSwitch(
-                            checked = dynamicIsland,
-                            onCheckedChange = { enabled ->
-                                AppSettings.setDynamicIsland(enabled)
-                                if (enabled && !FloatingDynamicIsland.canDrawOverlays(context)) {
-                                    showOverlayPermissionPrompt = true
-                                } else {
-                                    FloatingDynamicIsland.sync(context, MediaWidgetSnapshot.load(context))
-                                }
-                            },
-                        )
-                    },
-                    onClick = {
-                        val next = !dynamicIsland
-                        AppSettings.setDynamicIsland(next)
-                        if (next && !FloatingDynamicIsland.canDrawOverlays(context)) {
-                            showOverlayPermissionPrompt = true
-                        } else {
-                            FloatingDynamicIsland.sync(context, MediaWidgetSnapshot.load(context))
-                        }
-                    },
-                )
-            }
-            if (dynamicIsland && liquidGlass && liquidGlassSupported) {
-                val islandGlassTitle = stringResource(R.string.dynamic_island_glass)
-                row(islandGlassTitle, "island", "glass", divided = false) {
-                    SettingsSubRow(
-                        title = islandGlassTitle,
-                        checked = dynamicIslandGlass,
-                        onCheckedChange = AppSettings::setDynamicIslandGlass,
-                    )
-                }
-            }
             // Left out where the player won't honour it: a window too wide for
             // the player to fill and too narrow to stand a page beside it keeps
             // the sleeve either way. A docked pane is a phone's width, so it does
@@ -2243,20 +2197,6 @@ fun SettingsScreen(
                 TextButton(onClick = { showPerformanceConfirmation = false }) {
                     Text(stringResource(R.string.not_yet))
                 }
-            },
-        )
-    }
-
-    if (showOverlayPermissionPrompt) {
-        DynamicIslandOverlayPermissionDialog(
-            onGrant = {
-                showOverlayPermissionPrompt = false
-                AppSettings.setDynamicIslandOverlayPrompted()
-                FloatingDynamicIsland.openOverlayPermissionSettings(context)
-            },
-            onDismiss = {
-                showOverlayPermissionPrompt = false
-                AppSettings.setDynamicIslandOverlayPrompted()
             },
         )
     }

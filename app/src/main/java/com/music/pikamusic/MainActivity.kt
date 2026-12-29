@@ -281,7 +281,6 @@ import com.music.pikamusic.ui.components.GlassNavBar
 import com.music.pikamusic.ui.components.floatingtabbar.rememberFloatingTabBarScrollConnection
 import com.music.pikamusic.ui.components.FrostedTopBar
 import com.music.pikamusic.ui.components.LastfmLoginAlert
-import com.music.pikamusic.ui.components.DynamicIsland
 import com.music.pikamusic.ui.components.LocalAppBackdrop
 import com.music.pikamusic.ui.components.LocalLiquidGlassEnabled
 import com.music.pikamusic.ui.components.backdrop.backdrops.LayerBackdrop
@@ -508,7 +507,6 @@ class MainActivity : AppCompatActivity() {
                         windowHeight = maxHeight,
                         appBackdrop = appBackdrop,
                     )
-                    DynamicIslandOverlayHost()
                 }
                 }
             }
@@ -525,53 +523,6 @@ class MainActivity : AppCompatActivity() {
      */
     override fun dispatchKeyEvent(event: KeyEvent): Boolean =
         handleDacVolumeKey(event) || super.dispatchKeyEvent(event)
-
-    @Composable
-    private fun DynamicIslandOverlayHost() {
-        val context = LocalContext.current
-        val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
-        val onboardingComplete by AppSettings.onboardingComplete.collectAsStateWithLifecycle()
-        val islandEnabled by AppSettings.dynamicIsland.collectAsStateWithLifecycle()
-        val prompted by AppSettings.dynamicIslandOverlayPrompted.collectAsStateWithLifecycle()
-        var showPrompt by remember { mutableStateOf(false) }
-
-        LaunchedEffect(onboardingComplete, islandEnabled, prompted) {
-            if (onboardingComplete && islandEnabled && !prompted && !com.music.pikamusic.ui.components.FloatingDynamicIsland.canDrawOverlays(context)) {
-                showPrompt = true
-            }
-        }
-
-        DisposableEffect(lifecycleOwner) {
-            val appCtx = context.applicationContext
-            val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-                when (event) {
-                    androidx.lifecycle.Lifecycle.Event.ON_RESUME ->
-                        com.music.pikamusic.ui.components.FloatingDynamicIsland.setAppForeground(appCtx, true)
-                    androidx.lifecycle.Lifecycle.Event.ON_PAUSE ->
-                        com.music.pikamusic.ui.components.FloatingDynamicIsland.setAppForeground(appCtx, false)
-                    else -> Unit
-                }
-            }
-            lifecycleOwner.lifecycle.addObserver(observer)
-            onDispose {
-                lifecycleOwner.lifecycle.removeObserver(observer)
-            }
-        }
-
-        if (showPrompt) {
-            com.music.pikamusic.ui.components.DynamicIslandOverlayPermissionDialog(
-                onGrant = {
-                    showPrompt = false
-                    AppSettings.setDynamicIslandOverlayPrompted()
-                    com.music.pikamusic.ui.components.FloatingDynamicIsland.openOverlayPermissionSettings(context)
-                },
-                onDismiss = {
-                    showPrompt = false
-                    AppSettings.setDynamicIslandOverlayPrompted()
-                },
-            )
-        }
-    }
 
     /**
      * Requests a window refresh rate without forcing a display mode or
@@ -4556,40 +4507,6 @@ private fun BitChordApp(
                         onActiveTabTap = onActiveTabTap,
                     )
                 }
-
-                // Last, so it draws over the page and the bars.
-                DynamicIsland(
-                    song = player.song,
-                    isPlaying = player.isPlaying,
-                    isLoading = playPauseBusy,
-                    position = player.position,
-                    durationMs = player.durationMs,
-                    hidden = showNowPlaying,
-                    onPlayPause = togglePlayPause,
-                    onNext = {
-                        if (controlsLocked) showHostOnlyNotice() else controller?.seekToNextMediaItem()
-                    },
-                    onPrevious = {
-                        if (controlsLocked) showHostOnlyNotice() else controller?.seekToPrevious()
-                    },
-                    onSeekFraction = { fraction ->
-                        if (controlsLocked) {
-                            showHostOnlyNotice()
-                        } else {
-                            controller?.let { c ->
-                                // Read off the player at the moment of the seek, as
-                                // the full player's scrubber does.
-                                val duration = c.duration
-                                if (duration > 0) {
-                                    c.seekTo(
-                                        (fraction * duration).toLong()
-                                            .coerceIn(0L, (duration - SEEK_END_GUARD_MS).coerceAtLeast(0L)),
-                                    )
-                                }
-                            }
-                        }
-                    },
-                )
             }
 
         }
