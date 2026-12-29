@@ -60,7 +60,7 @@ import com.music.pikamusic.R
 import com.music.pikamusic.data.model.Song
 import com.music.pikamusic.data.settings.AppSettings
 import com.music.pikamusic.playback.PlaybackPosition
-import com.music.pikamusic.ui.components.backdrop.backdrops.EmptyBackdrop
+import com.music.pikamusic.ui.components.backdrop.backdrops.emptyBackdrop
 import com.music.pikamusic.ui.theme.NothingTokens
 import com.music.pikamusic.ui.theme.PikaMusicTheme
 import com.music.pikamusic.widget.MediaWidgetActions
@@ -130,7 +130,7 @@ object FloatingDynamicIsland {
             return
         }
         overlaySong = Song(
-            videoId = snapshot.mediaId.ifBlank { snapshot.title },
+            videoId = snapshot.mediaId?.ifBlank { snapshot.title } ?: snapshot.title,
             title = snapshot.title,
             artist = snapshot.artist,
             thumbnailUrl = snapshot.artworkUrl,
@@ -174,7 +174,7 @@ object FloatingDynamicIsland {
                 PikaMusicTheme(darkTheme = true) {
                     CompositionLocalProvider(
                         LocalLiquidGlassEnabled provides false,
-                        LocalAppBackdrop provides EmptyBackdrop,
+                        LocalAppBackdrop provides emptyBackdrop(),
                     ) {
                         DynamicIsland(
                             song = overlaySong,
