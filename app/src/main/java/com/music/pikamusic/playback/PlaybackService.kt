@@ -1013,7 +1013,7 @@ class PlaybackService : MediaLibraryService() {
             if (isPlaying) {
                 trackSelectedAt?.let {
                     TrackLog.d(
-                        "BitChord",
+                        "Kurofy",
                         "TIMING first audio: ${SystemClock.elapsedRealtime() - it}ms since track selected",
                         about = exoPlayer.currentMediaItem?.mediaId,
                     )
@@ -2527,7 +2527,7 @@ class PlaybackService : MediaLibraryService() {
                         mapped - startPosition,
                     )
                     TrackLog.d(
-                        "BitChord",
+                        "Kurofy",
                         "version swap using YouTube's time map: ${startPosition}ms -> ${mapped}ms",
                         about = sourceSong.videoId,
                     )
@@ -2780,7 +2780,7 @@ class PlaybackService : MediaLibraryService() {
                         // whatever opening is largest on disk, and a short one
                         // still correlates better than not trying at all.
                         TrackLog.w(
-                            "BitChord",
+                            "Kurofy",
                             "version alignment head short on disk (source=$sourceReady, " +
                                 "target=$targetReady) for '${sourceSong.title}'",
                             sourceId,
@@ -3928,7 +3928,7 @@ class PlaybackService : MediaLibraryService() {
                 val result = loadAutoplayTracks(existing, seedSong, remaining)
                 val resolved = result.getOrElse {
                     TrackLog.w(
-                        "BitChord",
+                        "Kurofy",
                         "notification autoplay failed: ${it.message}",
                         about = current.videoId,
                     )
@@ -3952,7 +3952,7 @@ class PlaybackService : MediaLibraryService() {
                         val landed = topUpPartyAutoplay(current.videoId, resolved)
                         if (!landed) {
                             TrackLog.w(
-                                "BitChord",
+                                "Kurofy",
                                 "party did not take AutoPlay's tracks; releasing the seed to retry",
                                 about = current.videoId,
                             )

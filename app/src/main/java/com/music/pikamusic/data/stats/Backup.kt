@@ -126,10 +126,10 @@ object Backup {
     @OptIn(ExperimentalSerializationApi::class)
     suspend fun readFrom(input: InputStream): Summary = withContext(Dispatchers.IO) {
         val file = runCatching { json.decodeFromStream(BackupFile.serializer(), input) }
-            .getOrElse { error("That doesn't look like a PikaMusic backup") }
+            .getOrElse { error("That doesn't look like a Kurofy backup") }
         require(file.app == APP_TAG || file.app == LEGACY_APP_TAG) { "That backup is from another app" }
         require(file.version <= SCHEMA_VERSION) {
-            "That backup was written by a newer version of PikaMusic"
+            "That backup was written by a newer version of Kurofy"
         }
 
         ListeningStats.importAll(file.listening)

@@ -71,8 +71,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG_NAME: ${{ github.ref_name }}
         run: |
+          cat > dist/RELEASE_NOTES.md <<EOF
+          ## What's New in Kurofy ${TAG_NAME}
+          - **Complete Kurofy Rebrand**: Replaced all remaining legacy PikaMusic / BitChord strings across Phone, TV, Discord Rich Presence, Replay, Scrobbling, and Addon errors.
+          - **Nothing OS Widgets**: Home-screen playback widgets now use the Nothing dot-matrix (`Doto`) + `Space Mono` fonts, matching double-triangle player transport icons, and a `#D71921` Nothing Red play/pause button.
+          - **Nothing UI + Liquid Glass**: Polished `KUROFY OS` updater dialog, `Doto` + `Space Grotesk` + `Space Mono` typography, and all 21 Kurofy launcher icon styles while keeping Liquid Glass intact.
+          - **In-App & GitHub Updater**: Older versions automatically show the in-app update prompt with progress, SHA-256 verification, and one-tap APK install.
+          EOF
+
           gh release create "$TAG_NAME" \
             "dist/Kurofy-${TAG_NAME}.apk" \
             dist/SHA256SUMS.txt \
             --title "Kurofy ${TAG_NAME}" \
-            --generate-notes
+            --notes-file dist/RELEASE_NOTES.md
