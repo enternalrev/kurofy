@@ -1,0 +1,19 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <!-- Kurofy geometric K + Nothing Red dot -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M295,210 L395,210 C406,210 415,219 415,230 L415,794 C415,805 406,814 395,814 L295,814 C284,814 275,805 275,794 L275,230 C275,219 284,210 295,210 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M445,475 L700,210 L795,210 L795,265 L525,535 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M485,500 L795,775 L795,814 L700,814 L445,565 Z" />
+    <path
+        android:fillColor="#FFD71921"
+        android:pathData="M750,512 m-58,0 a58,58 0 1,0 116,0 a58,58 0 1,0 -116,0" />
+</vector>
