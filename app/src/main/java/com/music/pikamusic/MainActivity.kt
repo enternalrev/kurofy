@@ -282,6 +282,9 @@ import com.music.pikamusic.ui.components.floatingtabbar.rememberFloatingTabBarSc
 import com.music.pikamusic.ui.components.FrostedTopBar
 import com.music.pikamusic.ui.components.LastfmLoginAlert
 import com.music.pikamusic.ui.components.DynamicIsland
+import androidx.compose.material3.AlertDialog
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.music.pikamusic.ui.overlay.FloatingIsland
 import com.music.pikamusic.ui.components.LocalAppBackdrop
 import com.music.pikamusic.ui.components.LocalLiquidGlassEnabled
 import com.music.pikamusic.ui.components.backdrop.backdrops.LayerBackdrop
@@ -558,6 +561,42 @@ class MainActivity : AppCompatActivity() {
         PlayerDeepLink.consume(intent)
         JamInviteLink.consume(intent)
         MusicLink.consume(intent)
+    }
+}
+
+/** Set once the permission has been asked for, so it is asked once per launch. */
+private var islandPermissionAsked = false
+
+@Composable
+private fun FloatingIslandPermissionPrompt(allowed: Boolean) {
+    val context = LocalContext.current
+    val enabled by AppSettings.dynamicIsland.collectAsStateWithLifecycle()
+    val onboarded by AppSettings.onboardingComplete.collectAsStateWithLifecycle()
+    var show by remember { mutableStateOf(false) }
+    LaunchedEffect(enabled, onboarded, allowed) {
+        if (enabled && onboarded && !allowed && !islandPermissionAsked) {
+            islandPermissionAsked = true
+            show = true
+        }
+        if (allowed) show = false
+    }
+    if (show) {
+        AlertDialog(
+            onDismissRequest = { show = false },
+            title = { Text(stringResource(R.string.dynamic_island_permission_title)) },
+            text = { Text(stringResource(R.string.dynamic_island_permission_message)) },
+            confirmButton = {
+                TextButton(onClick = {
+                    show = false
+                    FloatingIsland.openPermissionSettings(context)
+                }) { Text(stringResource(R.string.dynamic_island_permission_allow)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { show = false }) {
+                    Text(stringResource(R.string.dynamic_island_permission_later))
+                }
+            },
+        )
     }
 }
 
@@ -4509,6 +4548,15 @@ private fun BitChordApp(
                     )
                 }
 
+                // Rechecked on every resume: the permission is granted on a system page.
+                var overlayAllowed by remember { mutableStateOf(FloatingIsland.canDraw(versionContext)) }
+                LifecycleResumeEffect(showNowPlaying) {
+                    overlayAllowed = FloatingIsland.canDraw(versionContext)
+                    FloatingIsland.setPlayerOpen(showNowPlaying)
+                    onPauseOrDispose { FloatingIsland.setPlayerOpen(false) }
+                }
+                FloatingIslandPermissionPrompt(overlayAllowed)
+
                 // Last, so it draws over the page and the bars.
                 DynamicIsland(
                     song = player.song,
@@ -4516,7 +4564,8 @@ private fun BitChordApp(
                     isLoading = playPauseBusy,
                     position = player.position,
                     durationMs = player.durationMs,
-                    hidden = showNowPlaying,
+                    // The floating one takes over once it is allowed to.
+                    hidden = showNowPlaying || overlayAllowed,
                     onPlayPause = togglePlayPause,
                     onNext = {
                         if (controlsLocked) showHostOnlyNotice() else controller?.seekToNextMediaItem()

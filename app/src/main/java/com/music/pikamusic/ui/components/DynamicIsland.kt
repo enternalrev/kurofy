@@ -49,6 +49,7 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -101,12 +102,16 @@ import com.music.pikamusic.ui.theme.NothingMono
 import com.music.pikamusic.ui.theme.NothingTokens
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.vectorResource
+import kotlinx.coroutines.delay
 import kotlin.math.abs
 
-private val COMPACT_WIDTH = 168.dp
+internal val ISLAND_COMPACT_WIDTH = 168.dp
 private val COMPACT_HEIGHT = 36.dp
-private val EXPANDED_MAX_WIDTH = 360.dp
-private val EXPANDED_HEIGHT = 186.dp
+internal val ISLAND_EXPANDED_WIDTH = 360.dp
+internal val ISLAND_EXPANDED_HEIGHT = 186.dp
+
+/** How much room the floating window has to give the island. */
+enum class IslandWindow { Compact, Expanded, Hidden }
 private val SWIPE_DISTANCE = 48.dp
 
 /**
@@ -116,6 +121,10 @@ private val SWIPE_DISTANCE = 48.dp
  *
  * Placed beside the page rather than inside it, so that its Liquid Glass can
  * sample the page's backdrop without sampling itself.
+ *
+ * With [floating] it is instead the content of its own window over other apps
+ * (see `FloatingIsland`): it starts at the very top, around the camera, keeps
+ * its contents clear of [topInset], and asks for window room through [onWindow].
  */
 @OptIn(ExperimentalAnimationApi::class)
 @Composable
@@ -131,6 +140,10 @@ fun DynamicIsland(
     onPrevious: () -> Unit,
     onSeekFraction: (Float) -> Unit,
     modifier: Modifier = Modifier,
+    floating: Boolean = false,
+    topInset: Dp = 0.dp,
+    collapseSignal: Int = 0,
+    onWindow: (IslandWindow) -> Unit = {},
 ) {
     val enabled by AppSettings.dynamicIsland.collectAsStateWithLifecycle()
     val glass by AppSettings.dynamicIslandGlass.collectAsStateWithLifecycle()
@@ -145,10 +158,35 @@ fun DynamicIsland(
     val visible = enabled && !hidden && song != null && song.videoId != dismissedId
     val open = expanded && visible
 
-    BackHandler(enabled = open) { expanded = false }
+    // A window with no activity has no back dispatcher, and asking for one crashes.
+    if (!floating) BackHandler(enabled = open) { expanded = false }
+
+    // Sent only on an actual touch outside, not for the value it starts with.
+    val seenCollapse = remember { intArrayOf(collapseSignal) }
+    LaunchedEffect(collapseSignal) {
+        if (collapseSignal != seenCollapse[0]) {
+            seenCollapse[0] = collapseSignal
+            expanded = false
+        }
+    }
+
+    if (floating) {
+        LaunchedEffect(open, visible) {
+            if (open) {
+                onWindow(IslandWindow.Expanded)
+            } else {
+                // After the shrink has played out, or the window would cut it off.
+                delay(500)
+                onWindow(if (visible) IslandWindow.Compact else IslandWindow.Hidden)
+            }
+        }
+    }
+
+    val compactHeight = if (floating) maxOf(COMPACT_HEIGHT, topInset + 12.dp) else COMPACT_HEIGHT
+    val expandedHeight = if (floating) ISLAND_EXPANDED_HEIGHT + topInset else ISLAND_EXPANDED_HEIGHT
 
     Box(modifier.fillMaxSize()) {
-        if (open) {
+        if (open && !floating) {
             Box(
                 Modifier
                     .fillMaxSize()
@@ -159,8 +197,15 @@ fun DynamicIsland(
             visible = visible,
             modifier = Modifier
                 .align(Alignment.TopCenter)
-                .statusBarsPadding()
-                .padding(start = 12.dp, top = 4.dp, end = 12.dp),
+                .then(
+                    if (floating) {
+                        Modifier.padding(horizontal = 4.dp)
+                    } else {
+                        Modifier
+                            .statusBarsPadding()
+                            .padding(start = 12.dp, top = 4.dp, end = 12.dp)
+                    },
+                ),
             enter = fadeIn() + scaleIn(initialScale = 0.2f),
             exit = fadeOut() + scaleOut(targetScale = 0.2f),
         ) {
@@ -170,8 +215,8 @@ fun DynamicIsland(
             } else {
                 spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow)
             }
-            val height by animateDpAsState(if (open) EXPANDED_HEIGHT else COMPACT_HEIGHT, sizeSpec, label = "h")
-            val width by animateDpAsState(if (open) EXPANDED_MAX_WIDTH else COMPACT_WIDTH, sizeSpec, label = "w")
+            val height by animateDpAsState(if (open) expandedHeight else compactHeight, sizeSpec, label = "h")
+            val width by animateDpAsState(if (open) ISLAND_EXPANDED_WIDTH else ISLAND_COMPACT_WIDTH, sizeSpec, label = "w")
             val corner by animateDpAsState(if (open) 42.dp else 18.dp, sizeSpec, label = "r")
             val shape = RoundedCornerShape(corner.coerceAtLeast(0.dp))
             val useGlass = glass && LocalLiquidGlassEnabled.current && isGlassSupported()
@@ -191,7 +236,7 @@ fun DynamicIsland(
                 modifier = Modifier
                     .widthIn(max = width)
                     .fillMaxWidth()
-                    .height(height.coerceAtLeast(COMPACT_HEIGHT))
+                    .height(height.coerceAtLeast(compactHeight))
                     .then(surface)
                     .border(0.5.dp, Color.White.copy(alpha = 0.12f), shape)
                     .clip(shape)
@@ -263,7 +308,9 @@ fun DynamicIsland(
                             onSeekFraction = onSeekFraction,
                             modifier = blurred
                                 .fillMaxWidth()
-                                .height(EXPANDED_HEIGHT),
+                                .height(expandedHeight)
+                                // Below the status bar, where touches arrive.
+                                .padding(top = if (floating) topInset else 0.dp),
                         )
                     } else {
                         CompactIsland(
@@ -271,7 +318,8 @@ fun DynamicIsland(
                             animate = isPlaying && !reduceAnimation,
                             modifier = blurred
                                 .wrapContentSize(Alignment.TopCenter, unbounded = true)
-                                .size(COMPACT_WIDTH, COMPACT_HEIGHT),
+                                // Level with the camera, not with the taller pill.
+                                .size(ISLAND_COMPACT_WIDTH, if (floating && topInset > 0.dp) topInset else COMPACT_HEIGHT),
                         )
                     }
                 }

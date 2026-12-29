@@ -146,6 +146,8 @@ import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.music.pikamusic.ui.overlay.FloatingIsland
 import coil3.SingletonImageLoader
 import coil3.compose.AsyncImage
 import com.music.pikamusic.ui.components.PillSegmentedControl
@@ -1323,7 +1325,24 @@ fun SettingsScreen(
                     onClick = { AppSettings.setDynamicIsland(!dynamicIsland) },
                 )
             }
-            if (dynamicIsland && liquidGlass && liquidGlassSupported) {
+            var islandCanFloat by remember { mutableStateOf(true) }
+            val islandContext = LocalContext.current
+            LifecycleResumeEffect(Unit) {
+                islandCanFloat = FloatingIsland.canDraw(islandContext)
+                onPauseOrDispose {}
+            }
+            if (dynamicIsland && !islandCanFloat) {
+                val allowTitle = stringResource(R.string.dynamic_island_permission_title)
+                row(allowTitle, "island", "float", "permission", divided = false) {
+                    SettingsRow(
+                        icon = SfIcons.AutoAwesome,
+                        title = allowTitle,
+                        subtitle = stringResource(R.string.dynamic_island_permission_settings),
+                        onClick = { FloatingIsland.openPermissionSettings(islandContext) },
+                    )
+                }
+            }
+            if (dynamicIsland && !islandCanFloat && liquidGlass && liquidGlassSupported) {
                 val islandGlassTitle = stringResource(R.string.dynamic_island_glass)
                 row(islandGlassTitle, "island", "glass", divided = false) {
                     SettingsSubRow(

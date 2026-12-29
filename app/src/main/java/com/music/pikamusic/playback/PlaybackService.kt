@@ -159,6 +159,7 @@ import com.music.pikamusic.playback.smart.AutomixAnalysisSource
 import com.music.pikamusic.playback.smart.VersionAudioAligner
 import com.music.pikamusic.ui.player.discardBlockedAutoMixAmbient
 import com.music.pikamusic.ui.player.prefetchAutoMixArtwork
+import com.music.pikamusic.ui.overlay.FloatingIsland
 import com.music.pikamusic.widget.MediaWidget
 import com.music.pikamusic.widget.MediaWidgetSnapshot
 import com.music.pikamusic.wear.WearBridge
@@ -2021,6 +2022,7 @@ class PlaybackService : MediaLibraryService() {
             .setSessionExtras(transportSlotReservations())
             .build()
         refreshCustomLayouts()
+        FloatingIsland.attach(this) { mediaSession?.player ?: player }
 
         // Last, so a receiver that outlived the app is adopted by a service
         // whose queue is already restored.
@@ -8641,7 +8643,9 @@ class PlaybackService : MediaLibraryService() {
      */
     override fun onTaskRemoved(rootIntent: Intent?) {
         super.onTaskRemoved(rootIntent)
-        if (AppSettings.stopOnTaskRemoved.value) {
+        // A floating island is a way to drive playback with the app closed, so
+        // closing the app leaves the music and the island running.
+        if (AppSettings.stopOnTaskRemoved.value && !FloatingIsland.isFloating()) {
             crossfade?.cancelAutoMixVisual()
             // A receiver left playing with nothing on the phone to drive it
             // would run out its few queued tracks and stop on its own anyway;
@@ -8656,6 +8660,7 @@ class PlaybackService : MediaLibraryService() {
 
 
     override fun onDestroy() {
+        FloatingIsland.detach()
         crossfade?.cancelAutoMixVisual()
         invalidateQueueUndo()
         queueUndoRestoreBatch = null
