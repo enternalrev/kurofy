@@ -203,6 +203,7 @@ fun SettingsScreen(
     onAccountScrobbling: () -> Unit,
     onEqualizer: () -> Unit,
     onOpenReplay: () -> Unit,
+    onOpenGoals: () -> Unit,
     /** Opens [DriveBackupScreen], under Backup and Restore. */
     onDriveBackup: () -> Unit,
     onLyricsSources: () -> Unit,
@@ -1724,6 +1725,14 @@ fun SettingsScreen(
                     title = replayTitle,
                     subtitle = stringResource(R.string.replay_subtitle),
                     onClick = onOpenReplay,
+                )
+            }
+            row("Goals", "cards", "target", "level") {
+                SettingsRow(
+                    icon = SfIcons.LocalOffer,
+                    title = "Goals",
+                    subtitle = "Finish listening targets and earn cards",
+                    onClick = onOpenGoals,
                 )
             }
             val workOutGenresTitle = stringResource(R.string.work_out_genres)

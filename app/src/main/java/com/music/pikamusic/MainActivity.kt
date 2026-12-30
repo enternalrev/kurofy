@@ -191,6 +191,10 @@ import com.music.pikamusic.ui.screens.DiscordScreen
 import com.music.pikamusic.ui.screens.EqualizerScreen
 import com.music.pikamusic.ui.screens.HistoryScreen
 import com.music.pikamusic.ui.screens.LibraryReplayEntry
+import com.music.pikamusic.data.goals.GoalTracker
+import com.music.pikamusic.ui.goals.GoalBanner
+import com.music.pikamusic.ui.goals.GoalReveal
+import com.music.pikamusic.ui.goals.GoalsScreen
 import com.music.pikamusic.ui.screens.libraryDeviceItems
 import com.music.pikamusic.ui.screens.SPOTIFY_BROWSE_ID
 import com.music.pikamusic.ui.screens.libraryLinks
@@ -1413,6 +1417,18 @@ private fun BitChordApp(
     val searchLabel = stringResource(R.string.search)
     val historyLabel = stringResource(R.string.history)
     val replayLabel = stringResource(R.string.replay)
+
+    // A card earned while listening waits for the player to be closed.
+    val goalState by GoalTracker.state.collectAsStateWithLifecycle()
+    val earned = goalState.unseen?.let { level -> goalState.cards.firstOrNull { it.level == level } }
+    if (earned != null && !showNowPlaying && !onboardingVisible) {
+        GoalReveal(
+            card = earned,
+            holder = account?.name.orEmpty(),
+            avatarUrl = account?.thumbnailUrl,
+            onOpenGoals = { navigator.push(AppRoute.Goals) },
+        )
+    }
     val queueLabel = stringResource(R.string.queue)
     val sharedLinkLabel = stringResource(R.string.shared_link)
     val openedFileLabel = stringResource(R.string.opened_file)
@@ -3173,6 +3189,12 @@ private fun BitChordApp(
                                 onClick = playMood,
                                 contentPadding = listPadding,
                             )
+                        } else if (pageRoute == AppRoute.Goals) {
+                            GoalsScreen(
+                                holder = account?.name.orEmpty(),
+                                avatarUrl = account?.thumbnailUrl,
+                                contentPadding = listPadding,
+                            )
                         } else if (pageRoute == AppRoute.Replay) {
                             ReplayScreen(
                                 state = replay,
@@ -3329,6 +3351,7 @@ private fun BitChordApp(
                                     replayLandingPage = ReplayStoryPage.INTRO
                                     navigator.push(AppRoute.Replay)
                                 },
+                                onOpenGoals = { navigator.push(AppRoute.Goals) },
                                 onDriveBackup = { navigator.push(AppRoute.DriveBackup) },
                                 onLyricsSources = { showLyricsSources = true },
                                 onTranslationLanguage = { showTranslationLanguage = true },
@@ -3914,6 +3937,7 @@ private fun BitChordApp(
                                 onImportSpotifyPlaylist = { showSpotifyImportDialog = true },
                                 onShowAll = { shelf -> navigator.push(AppRoute.LibraryShowAll(shelf)) },
                                 replay = {
+                                    GoalBanner(onClick = { navigator.push(AppRoute.Goals) })
                                     LibraryReplayEntry(
                                         cards = replayCards,
                                         loading = replay.loading,
@@ -4041,6 +4065,7 @@ private fun BitChordApp(
                         is AppRoute.SettingsChoice -> stringResource(route.choice.title)
                         AppRoute.EqualizerPresets -> stringResource(R.string.equalizer_preset)
                         AppRoute.Replay -> stringResource(R.string.replay)
+                        AppRoute.Goals -> "Goals"
                         AppRoute.Lab -> "Kurofy Lab"
                         null -> when {
                             detail != null && detailActiveShelf != null -> detailActiveShelf?.title.orEmpty()

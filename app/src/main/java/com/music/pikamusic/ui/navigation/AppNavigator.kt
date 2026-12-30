@@ -23,6 +23,9 @@ sealed interface AppRoute {
     data object WearOs : AppRoute
     data object Equalizer : AppRoute
     data object Replay : AppRoute
+
+    /** Listening goals and the cards earned from them. */
+    data object Goals : AppRoute
     data object History : AppRoute
     data object Discord : AppRoute
     data object Spotify : AppRoute

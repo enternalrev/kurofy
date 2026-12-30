@@ -41,6 +41,7 @@ import com.music.pikamusic.data.settings.AppSettings
 import com.music.pikamusic.data.settings.SearchHistory
 import com.music.pikamusic.data.sources.SourceRegistry
 import com.music.pikamusic.data.stats.ArtistFacts
+import com.music.pikamusic.data.goals.GoalTracker
 import com.music.pikamusic.data.stats.ListeningStats
 import com.music.pikamusic.download.Downloads
 import com.music.pikamusic.download.PlaylistSync
@@ -194,6 +195,7 @@ class PikaMusicApplication : Application(), SingletonImageLoader.Factory, Config
         // PlaybackService because the Replay page reads it from the UI side and
         // both live in this process — one owner, one directory.
         ListeningStats.init(this)
+        GoalTracker.init(this)
         // After AppSettings, whose switch decides whether half of it runs.
         ArtistFacts.init(this)
         // One cache directory can only be opened once per process, and

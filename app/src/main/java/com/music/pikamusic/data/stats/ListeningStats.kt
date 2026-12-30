@@ -2,6 +2,7 @@ package com.music.pikamusic.data.stats
 
 import android.content.Context
 import android.util.Log
+import com.music.pikamusic.data.goals.GoalTracker
 import com.music.pikamusic.data.model.Song
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -186,7 +187,9 @@ object ListeningStats {
             // whoever its page opens, and crediting a feature the same as a
             // headline act puts a guest verse on a chart of what someone
             // listens to.
-            primaryArtist(song.artist)?.let { name ->
+            val lead = primaryArtist(song.artist)
+            GoalTracker.record(lead, song.thumbnailUrl, playedMs, countsAsPlay)
+            lead?.let { name ->
                 // Asked here rather than in the recorder, because here is where
                 // the credit has already been reduced to a person: asking about
                 // "Cheema Y & Gur Sidhu" gets a picture of nobody and a genre of
