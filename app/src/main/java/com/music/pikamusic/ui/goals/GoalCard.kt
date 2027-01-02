@@ -13,6 +13,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -53,8 +54,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
+import com.music.pikamusic.data.goals.CardCatalog
+import com.music.pikamusic.data.goals.CardDesign
+import com.music.pikamusic.data.goals.CardMotion
 import com.music.pikamusic.data.goals.GoalArtist
 import com.music.pikamusic.data.goals.GoalCardData
+import com.music.pikamusic.data.goals.Sticker
+import com.music.pikamusic.data.goals.StickerPacks
 import com.music.pikamusic.data.stats.ArtistFacts
 import com.music.pikamusic.ui.theme.NothingDotDisplay
 import com.music.pikamusic.ui.theme.NothingMono
@@ -64,23 +70,12 @@ import java.util.Locale
 import kotlin.math.sin
 import kotlinx.coroutines.launch
 
-/** Each tier keeps the tricks of the ones under it and adds its own. */
-internal enum class CardTier(
-    val title: String,
-    val background: List<Color>,
-    val ink: Color,
-    val accent: Color,
-) {
-    DOT("DOT", listOf(Color(0xFF151515), Color(0xFF050505)), Color.White, Color(0xFFD71921)),
-    SIGNAL("SIGNAL", listOf(Color(0xFF2A0A0C), Color(0xFF070203)), Color.White, Color(0xFFFF4B52)),
-    CHROME("CHROME", listOf(Color(0xFFF4F6F8), Color(0xFF9AA3AD), Color(0xFFDDE2E7)), Color(0xFF101215), Color(0xFFB3121A)),
-    GOLD("GOLD", listOf(Color(0xFFFFE9A8), Color(0xFFC9961F), Color(0xFFF6D873)), Color(0xFF231700), Color(0xFF6B3F00)),
-    PRISM("PRISM", listOf(Color(0xFF15103A), Color(0xFF05030F)), Color.White, Color(0xFF7DF9FF)),
-    ;
-
-    companion object {
-        fun of(level: Int): CardTier = entries[(level - 1).coerceIn(0, entries.lastIndex)]
-    }
+/** A [CardDesign] in Compose's colours. */
+internal class CardLook(val design: CardDesign) {
+    val title = design.title
+    val background = design.background.map { Color(it) }
+    val ink = Color(design.ink)
+    val accent = Color(design.accent)
 }
 
 private val Rainbow = listOf(
@@ -88,7 +83,49 @@ private val Rainbow = listOf(
     Color(0xFF3DC8FF), Color(0xFFA25BFF), Color(0xFFFF3D7F),
 )
 
+private const val SIGNAL = 1
+private const val CHROME = 2
+private const val GOLD = 3
+private const val PRISM = 4
+
 private val Still: State<Float> = mutableFloatStateOf(0.35f)
+
+/**
+ * A card not yet earned, or a thumbnail: its surface, name and one sticker.
+ * Only moves when [animate] is set.
+ */
+@Composable
+internal fun CardPreview(level: Int, animate: Boolean, modifier: Modifier = Modifier) {
+    val index = CardCatalog.indexOf(level)
+    val look = remember(index) { CardLook(CardCatalog.all[index]) }
+    val sticker = remember(level) { StickerPacks.pick(StickerPacks.current, level).first() }
+    val phase = cardPhase(animate)
+    Box(
+        modifier
+            .aspectRatio(0.66f)
+            .clip(RoundedCornerShape(16.dp))
+            .background(Brush.linearGradient(look.background)),
+    ) {
+        Canvas(Modifier.fillMaxSize()) { decorate(index, look, phase.value) }
+        Column(
+            Modifier.fillMaxSize().padding(8.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Label("LV $level", look.ink)
+            StickerBadge(sticker, phase, 40.dp, tilt = -8f)
+            Label(look.title, look.ink)
+        }
+    }
+}
+
+@Composable
+private fun cardPhase(animate: Boolean): State<Float> = if (animate) {
+    rememberInfiniteTransition(label = "card")
+        .animateFloat(0f, 1f, infiniteRepeatable(tween(4200, easing = LinearEasing)), label = "phase")
+} else {
+    Still
+}
 
 /**
  * The earned card. It turns in when [reveal] changes, tilts under a finger, and
@@ -103,7 +140,11 @@ internal fun GoalCard(
     modifier: Modifier = Modifier,
     reveal: Boolean = false,
 ) {
-    val tier = CardTier.of(card.level)
+    val index = CardCatalog.indexOf(card.level)
+    val tier = remember(index) { CardLook(CardCatalog.all[index]) }
+    val stickers = remember(card.level, card.pack) {
+        StickerPacks.pick(StickerPacks.byId(card.pack), card.level)
+    }
     val shape = RoundedCornerShape(28.dp)
     val scope = rememberCoroutineScope()
     val turn = remember(card.level) { Animatable(if (reveal && animate) 1f else 0f) }
@@ -112,12 +153,7 @@ internal fun GoalCard(
     LaunchedEffect(card.level) {
         turn.animateTo(0f, spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessVeryLow))
     }
-    val phase = if (animate) {
-        rememberInfiniteTransition(label = "card")
-            .animateFloat(0f, 1f, infiniteRepeatable(tween(4200, easing = LinearEasing)), label = "phase")
-    } else {
-        Still
-    }
+    val phase = cardPhase(animate)
     val moving by rememberUpdatedState(animate)
 
     Box(
@@ -158,14 +194,18 @@ internal fun GoalCard(
                     card.artists.joinToString { it.name }
             },
     ) {
-        Canvas(Modifier.fillMaxSize()) { decorate(tier, phase.value) }
+        Canvas(Modifier.fillMaxSize()) { decorate(index, tier, phase.value) }
         // While it is still face down, only the surface shows.
-        if (turn.value < 0.5f) CardFace(card, tier, holder, avatarUrl)
+        if (turn.value < 0.5f) CardFace(card, tier, holder, avatarUrl, stickers, phase)
     }
 }
 
 /** Everything painted behind the writing. */
-private fun DrawScope.decorate(tier: CardTier, phase: Float) {
+private fun DrawScope.decorate(index: Int, tier: CardLook, phase: Float) {
+    // The first five are the original tiers, each adding to the one before.
+    val classic = tier.design.motion == CardMotion.CLASSIC
+    val chrome = classic && (index == CHROME || index == GOLD)
+    val rich = !classic || index >= GOLD
     val w = size.width
     val h = size.height
     val corner = CornerRadius(28.dp.toPx())
@@ -182,7 +222,7 @@ private fun DrawScope.decorate(tier: CardTier, phase: Float) {
         y += gap
     }
 
-    if (tier == CardTier.PRISM) {
+    if (classic && index == PRISM) {
         val shift = phase * w * 2
         drawRect(
             Brush.linearGradient(
@@ -194,10 +234,12 @@ private fun DrawScope.decorate(tier: CardTier, phase: Float) {
         )
     }
 
+    motion(tier.design.motion, tier.accent, tier.ink, phase)
+
     // A band of light crossing the card.
-    if (tier >= CardTier.SIGNAL) {
+    if (!classic || index >= SIGNAL) {
         val x = -w + phase * w * 3
-        val light = if (tier == CardTier.CHROME || tier == CardTier.GOLD) 0.55f else 0.16f
+        val light = if (chrome) 0.55f else 0.16f
         drawRect(
             Brush.linearGradient(
                 listOf(Color.Transparent, Color.White.copy(alpha = light), Color.Transparent),
@@ -208,8 +250,8 @@ private fun DrawScope.decorate(tier: CardTier, phase: Float) {
     }
 
     // Sparks drifting upwards. Placed by index, so they never jump about.
-    if (tier >= CardTier.GOLD) {
-        val count = if (tier == CardTier.PRISM) 34 else 20
+    if (classic && index >= GOLD) {
+        val count = if (index == PRISM) 34 else 20
         repeat(count) { i ->
             val x = ((i * 0.6180339f) % 1f) * w
             val rise = 1f - ((i * 0.3819f + phase) % 1f)
@@ -223,23 +265,32 @@ private fun DrawScope.decorate(tier: CardTier, phase: Float) {
     }
 
     // The frame: a plain hairline low down, a light running round it higher up.
-    val stroke = if (tier >= CardTier.GOLD) 5.dp.toPx() else 2.dp.toPx()
-    val frame = if (tier >= CardTier.GOLD) {
-        val colors = if (tier == CardTier.PRISM) Rainbow else listOf(
-            Color(0xFF7A5200), Color.White, Color(0xFF7A5200), Color(0xFFFFF2C4), Color(0xFF7A5200),
-        )
+    val stroke = if (rich) 5.dp.toPx() else 2.dp.toPx()
+    val frame = if (rich) {
+        val colors = when {
+            !classic -> listOf(tier.accent, tier.ink.copy(alpha = 0.2f), tier.accent, tier.background.last(), tier.accent)
+            index == PRISM -> Rainbow
+            else -> listOf(Color(0xFF7A5200), Color.White, Color(0xFF7A5200), Color(0xFFFFF2C4), Color(0xFF7A5200))
+        }
         val angle = phase * 6.2832f
         val reach = Offset(kotlin.math.cos(angle) * w, kotlin.math.sin(angle) * h)
         Brush.linearGradient(colors, start = center - reach, end = center + reach)
     } else {
-        val pulse = if (tier == CardTier.SIGNAL) 0.35f + 0.4f * ((sin(phase * 6.2832f) + 1f) / 2f) else 0.3f
+        val pulse = if (index == SIGNAL) 0.35f + 0.4f * ((sin(phase * 6.2832f) + 1f) / 2f) else 0.3f
         Brush.linearGradient(listOf(tier.accent.copy(alpha = pulse), tier.ink.copy(alpha = 0.18f)))
     }
     drawRoundRect(frame, cornerRadius = corner, style = Stroke(stroke))
 }
 
 @Composable
-private fun CardFace(card: GoalCardData, tier: CardTier, holder: String, avatarUrl: String?) {
+private fun CardFace(
+    card: GoalCardData,
+    tier: CardLook,
+    holder: String,
+    avatarUrl: String?,
+    stickers: List<Sticker>,
+    phase: State<Float>,
+) {
     val date = remember(card.earnedAt) {
         SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(card.earnedAt))
     }
@@ -257,11 +308,12 @@ private fun CardFace(card: GoalCardData, tier: CardTier, holder: String, avatarU
                 Label(date, tier.ink.copy(alpha = 0.7f))
             }
         }
-        Spacer(Modifier.weight(1f))
+        // The stickers live in the card's spare room, so they never cover writing.
+        StickerRow(stickers.take(1), phase, Arrangement.End, Modifier.weight(1f))
         Label("YOUR TOP 3 ARTISTS", tier.ink.copy(alpha = 0.7f))
         Spacer(Modifier.height(8.dp))
         card.artists.forEachIndexed { index, artist -> ArtistRow(index, artist, tier) }
-        Spacer(Modifier.weight(1f))
+        StickerRow(stickers.drop(1), phase, Arrangement.SpaceBetween, Modifier.weight(1f))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
             Figure("${card.minutes}", "MINUTES", tier)
             Figure("${card.songs}", "SONGS", tier)
@@ -271,7 +323,24 @@ private fun CardFace(card: GoalCardData, tier: CardTier, holder: String, avatarU
 }
 
 @Composable
-private fun ArtistRow(index: Int, artist: GoalArtist, tier: CardTier) {
+private fun StickerRow(
+    stickers: List<Sticker>,
+    phase: State<Float>,
+    arrangement: Arrangement.Horizontal,
+    modifier: Modifier,
+) {
+    BoxWithConstraints(modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+        val size = minOf(maxHeight, 48.dp)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = arrangement) {
+            stickers.forEachIndexed { i, sticker ->
+                StickerBadge(sticker, phase, size, tilt = if (i % 2 == 0) 10f else -12f)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ArtistRow(index: Int, artist: GoalArtist, tier: CardLook) {
     Row(
         Modifier.fillMaxWidth().padding(vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -286,7 +355,7 @@ private fun ArtistRow(index: Int, artist: GoalArtist, tier: CardTier) {
 
 /** A round picture, with the first letter behind it for when there is none. */
 @Composable
-internal fun Portrait(url: String?, name: String, size: Int, tier: CardTier) {
+internal fun Portrait(url: String?, name: String, size: Int, tier: CardLook) {
     Box(
         Modifier
             .size(size.dp)
@@ -307,7 +376,7 @@ internal fun Portrait(url: String?, name: String, size: Int, tier: CardTier) {
 }
 
 @Composable
-private fun Figure(value: String, name: String, tier: CardTier) {
+private fun Figure(value: String, name: String, tier: CardLook) {
     Column {
         Line(value, tier.ink, 20, NothingDotDisplay)
         Label(name, tier.ink.copy(alpha = 0.7f))

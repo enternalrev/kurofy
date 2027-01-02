@@ -16,10 +16,10 @@ jobs:
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
-          java-version: '17'
+          java-version: '21'
           distribution: 'temurin'
           cache: gradle
 
@@ -72,10 +72,11 @@ jobs:
           TAG_NAME: ${{ github.ref_name }}
         run: |
           cat > dist/RELEASE_NOTES.md <<'EOF'
-          ## What's New in Kurofy 1.5.0
-          - **Listening Goals**: Finish a target (minutes, songs, artists) to level up. Each level is harder than the last. Find it in Library or Settings.
-          - **Cards**: Every finished level earns a card with your profile picture and top 3 artists of that level.
-          - **Five animated styles**: Dot, Signal, Chrome, Gold and Prism. Drag a card to tilt it.
+          ## What's New in Kurofy 1.5.1
+          - **Playback fix**: Updated the YouTube streaming library so songs that would not start can play again.
+          - **40 new cards**: Levels 6 to 45 each have their own animated design.
+          - **Winter stickers**: Every card now carries three seasonal stickers.
+          - **Collection**: See all 45 cards on the Goals page and tap one to preview it.
           EOF
 
           if gh release view "$TAG_NAME" >/dev/null 2>&1; then
