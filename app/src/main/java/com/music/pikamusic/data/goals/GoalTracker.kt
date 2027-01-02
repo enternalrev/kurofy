@@ -21,6 +21,8 @@ data class GoalCardData(
     val minutes: Int,
     val songs: Int,
     val artists: List<GoalArtist>,
+    /** The sticker pack of the season it was earned in. */
+    val pack: String = "winter",
 )
 
 @Serializable
@@ -95,6 +97,7 @@ object GoalTracker {
             minutes = (state.ms / 60_000L).toInt(),
             songs = state.songs,
             artists = top,
+            pack = StickerPacks.current.id,
         )
         return GoalState(
             level = state.level + 1,

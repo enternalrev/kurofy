@@ -27,15 +27,22 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.music.pikamusic.data.goals.CardCatalog
 import com.music.pikamusic.data.goals.GoalCardData
 import com.music.pikamusic.data.goals.GoalRules
 import com.music.pikamusic.data.goals.GoalState
@@ -52,6 +59,16 @@ private fun ink(): Color = MaterialTheme.colorScheme.onSurface
 fun GoalsScreen(holder: String, avatarUrl: String?, contentPadding: PaddingValues) {
     val state by GoalTracker.state.collectAsStateWithLifecycle()
     val reduce by AppSettings.reduceAnimation.collectAsStateWithLifecycle()
+    var preview by remember { mutableStateOf<Int?>(null) }
+    preview?.let { level ->
+        Dialog(onDismissRequest = { preview = null }) {
+            CardPreview(
+                level = level,
+                animate = !reduce,
+                modifier = Modifier.fillMaxWidth().clickable(onClickLabel = "Close") { preview = null },
+            )
+        }
+    }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
         contentPadding = contentPadding,
@@ -78,6 +95,39 @@ fun GoalsScreen(holder: String, avatarUrl: String?, contentPadding: PaddingValue
                 modifier = Modifier.widthIn(max = 360.dp).padding(horizontal = 24.dp, vertical = 12.dp),
             )
         }
+        item(key = "collection-title") {
+            Text(
+                "Collection · ${state.cards.size.coerceAtMost(CardCatalog.all.size)}/${CardCatalog.all.size}",
+                style = MaterialTheme.typography.titleMedium,
+                color = ink(),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+            )
+        }
+        // Three to a row, inside the one list so that only what is on screen is drawn.
+        items(CardCatalog.all.indices.chunked(3), key = { "row-${it.first()}" }) { row ->
+            Row(
+                Modifier.widthIn(max = 420.dp).fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                row.forEach { index ->
+                    val level = index + 1
+                    val earned = level < state.level
+                    CardPreview(
+                        level = level,
+                        animate = false,
+                        modifier = Modifier
+                            .weight(1f)
+                            .alpha(if (earned) 1f else 0.5f)
+                            .clickable(role = Role.Button, onClickLabel = "Preview card") { preview = level }
+                            .semantics {
+                                contentDescription = "Level $level ${CardCatalog.all[index].title} card, " +
+                                    if (earned) "earned" else "locked"
+                            },
+                    )
+                }
+                repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
     }
 }
 
@@ -94,7 +144,7 @@ private fun Mission(state: GoalState, reduce: Boolean, modifier: Modifier = Modi
     ) {
         Text("Level ${target.level}", style = MaterialTheme.typography.headlineMedium, color = ink())
         Text(
-            "Next card: ${CardTier.of(target.level).title}",
+            "Next card: ${CardCatalog.of(target.level).title}",
             style = MaterialTheme.typography.labelMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
